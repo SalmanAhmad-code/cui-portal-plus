@@ -163,6 +163,22 @@
       );
     tx.class(wrapper, "cp-auth-card");
     const content = wrapper.querySelector("#login-content") || wrapper;
+    // Clean the portal's decorative bullets/casing without changing identity.
+    const campus = hero.querySelector(".campus-name");
+    if (campus && /Abbottabad Campus/.test(campus.textContent))
+      tx.text(campus, "Abbottabad Campus");
+    const portalTitle = hero.querySelector(".portal-title");
+    if (portalTitle && /student portal/i.test(portalTitle.textContent))
+      tx.text(portalTitle, "Student portal");
+    tx.own(
+      element(
+        "div",
+        "cp-auth-heading",
+        "<h2>Sign in</h2><p>Use your roll number and portal password.</p>",
+      ),
+      content,
+      content.firstChild,
+    );
     const session = wrapper.querySelector("#ddl_Session");
     const program = wrapper.querySelector("#ddl_Program");
     const roll =
@@ -194,6 +210,10 @@
         if (!node.getAttribute("aria-label") && !node.labels?.length)
           tx.attr(node, "aria-label", label);
       });
+      if (!roll.getAttribute("placeholder")) tx.attr(roll, "placeholder", "123");
+      tx.attr(roll, "inputmode", "numeric");
+      tx.attr(roll, "autocomplete", "off");
+      tx.attr(roll, "spellcheck", "false");
     }
     const password = wrapper.querySelector('input[type="password"]');
     if (password) {
@@ -201,6 +221,9 @@
       if (row !== content && row !== wrapper) tx.class(row, "cp-password-row");
       if (!password.getAttribute("aria-label") && !password.labels?.length)
         tx.attr(password, "aria-label", "Password");
+      if (!password.getAttribute("placeholder"))
+        tx.attr(password, "placeholder", "Portal password");
+      tx.attr(password, "autocomplete", "current-password");
     }
     // The portal can render its roll-number confirmation after typing.
     // Tag the native display without replacing it or touching form values.
@@ -512,7 +535,7 @@
       element(
         "div",
         "cp-powered-by",
-        'Powered by <a href="https://comsatshub.vercel.app/" target="_blank" rel="noopener noreferrer">ComsatsHub</a> · CUI Portal+',
+        'Powered by <a href="https://comsatshub.me/" target="_blank" rel="noopener noreferrer">ComsatsHub</a> · CUI Portal+',
       ),
       footer,
     );
