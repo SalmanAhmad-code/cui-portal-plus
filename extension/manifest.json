@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CUI Portal+",
-  "version": "0.5.8.1",
+  "version": "0.5.8.2",
   "description": "Make the COMSATS Abbottabad student portal feel like yours. Local appearance settings, no tracking.",
   "permissions": [
     "storage"
@@ -42,6 +42,7 @@
         "content.js",
         "layout.js",
         "dark-surfaces.js",
+        "identity.js",
         "profile-photo.js",
         "page-adapters.js"
       ],
