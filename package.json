@@ -3,6 +3,6 @@
   "private": true,
   "version": "0.5.8.2",
   "scripts": {
-    "test": "node --test tests/settings.test.cjs"
+    "test": "node --test tests/settings.test.cjs tests/identity.test.cjs"
   }
 }

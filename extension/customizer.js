@@ -158,10 +158,13 @@
   const file=await PortalMedia.get();
   const fileName=$('file-name');
   if(fileName)fileName.textContent=file?`${file.name||'Local background'} · ${(file.size/1048576).toFixed(1)} MB`:'No background selected';
-  const profile=await PortalMedia.get('profile');
+  const ownerHash=await PortalIdentity.current();
+  const record=ownerHash?await PortalMedia.getProfile(ownerHash).catch(()=>null):null;
+  const profile=record?.file||null;
+  const legacy=!profile&&await PortalMedia.hasLegacyProfile().catch(()=>false);
   if(profileURL)URL.revokeObjectURL(profileURL);profileURL=null;
   const profileFile=$('profile-file-name');
-  if(profileFile)profileFile.textContent=profile?`${profile.name||'Custom profile picture'} · ${(profile.size/1048576).toFixed(1)} MB`:'Using university photo';
+  if(profileFile)profileFile.textContent=profile?`${profile.name||'Custom profile picture'} · ${(profile.size/1048576).toFixed(1)} MB · tied to your account`:legacy?'A picture from before account binding is saved. Upload again to tie it to your account.':'Using university photo';
   const preview=$('profile-preview'),placeholder=$('profile-placeholder');
   if(preview)preview.hidden=!profile;
   if(placeholder)placeholder.hidden=!!profile;
@@ -197,7 +200,20 @@
   if(!types.includes(file.type)||file.size>limit*1048576||file.size===0){setStatus(profile?'Choose a supported profile image under 10 MB.':'Choose a supported image or video under 100 MB.');input.value='';return;}
   const zone=$(profile?'profile-drop':'bg-drop');
   input.disabled=true;if(zone)zone.setAttribute('aria-busy','true');setStatus(profile?'Saving local profile picture…':'Saving local background…');
-  try{await validate(file);await PortalMedia.put(file,key);await update(profile?{customProfile:true,profileRevision:Date.now()}:{background:'media',mediaRevision:Date.now()});await fileInfo();}
+  try{
+   await validate(file);
+   if(profile){
+    const ownerHash=await PortalIdentity.current();
+    if(!ownerHash){setStatus('Open your portal dashboard first, then upload — the picture is tied to the signed-in account.');return;}
+    await PortalMedia.putProfile(file,ownerHash);
+    await PortalMedia.removeLegacyProfile().catch(()=>{});
+    await update({customProfile:true,profileRevision:Date.now()});
+   }else{
+    await PortalMedia.put(file,key);
+    await update({background:'media',mediaRevision:Date.now()});
+   }
+   await fileInfo();
+  }
   catch{setStatus('Could not use this file. Check its format or available device storage.');}
   finally{input.disabled=false;input.value='';if(zone)zone.removeAttribute('aria-busy');}
  }
@@ -221,11 +237,11 @@
  const removeMedia=$('remove-media');
  if(removeMedia)removeMedia.addEventListener('click',async()=>{try{await PortalMedia.remove();await update({background:'solid',mediaRevision:Date.now()});await fileInfo();}catch{setStatus('Could not remove the background.');}});
  const removeProfile=$('remove-profile');
- if(removeProfile)removeProfile.addEventListener('click',async()=>{try{await PortalMedia.remove('profile');await update({customProfile:false,profileRevision:Date.now()});await fileInfo();}catch{setStatus('Could not restore the university photo.');}});
+ if(removeProfile)removeProfile.addEventListener('click',async()=>{try{const ownerHash=await PortalIdentity.current();if(ownerHash)await PortalMedia.removeProfile(ownerHash);await PortalMedia.removeLegacyProfile().catch(()=>{});await update({customProfile:false,profileRevision:Date.now()});await fileInfo();}catch{setStatus('Could not restore the university photo.');}});
  const reset=$('reset'),cancelReset=$('cancel-reset'),confirmReset=$('confirm-reset'),resetConfirm=$('reset-confirm');
  if(reset&&resetConfirm)reset.addEventListener('click',()=>{resetConfirm.hidden=false;});
  if(cancelReset&&resetConfirm)cancelReset.addEventListener('click',()=>{resetConfirm.hidden=true;});
- if(confirmReset&&resetConfirm)confirmReset.addEventListener('click',async()=>{try{await PortalMedia.remove();await PortalMedia.remove('profile');await update({...api.DEFAULTS,mediaRevision:Date.now(),profileRevision:Date.now()});await fileInfo();resetConfirm.hidden=true;}catch{setStatus('Could not reset appearance.');}});
+ if(confirmReset&&resetConfirm)confirmReset.addEventListener('click',async()=>{try{await PortalMedia.remove();await PortalMedia.removeAllProfiles();await update({...api.DEFAULTS,mediaRevision:Date.now(),profileRevision:Date.now()});await fileInfo();resetConfirm.hidden=true;}catch{setStatus('Could not reset appearance.');}});
 
  async function themes(){
   const list=$('theme-list');
