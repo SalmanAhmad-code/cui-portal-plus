@@ -1153,3 +1153,46 @@
     width: 14px !important; height: 14px !important;
   }
 }
+
+/* Compact sidebar header: identity in ~40% less height, nav starts sooner. */
+@media screen {
+  html[data-cui-plus] #sidebar .cp-university-sidebar > center { padding-top: 14px !important; }
+  html[data-cui-plus] #sidebar .cp-university-sidebar #logo {
+    width: 44px !important; height: 44px !important; object-fit: contain !important;
+  }
+  html[data-cui-plus] #sidebar .cp-university-name {
+    padding: 8px 8px 12px !important; margin-bottom: 12px !important;
+  }
+  html[data-cui-plus] #sidebar .cp-university-name > b {
+    font-size: 13.5px !important; line-height: 1.3 !important; letter-spacing: 0 !important;
+  }
+  html[data-cui-plus] #sidebar .cp-university-name > span {
+    font-size: 10.5px !important; margin-top: 2px !important;
+  }
+  html[data-cui-plus] #sidebar .cp-university-name > small { display: none !important; }
+  html[data-cui-plus] #sidebar #profile-links { padding: 0 0 12px !important; }
+  html[data-cui-plus] #sidebar .cp-sidebar-greeting {
+    display: flex !important; align-items: baseline !important; gap: 5px !important;
+    padding: 0 8px 10px !important; font-size: 11.5px !important;
+  }
+  html[data-cui-plus] #sidebar .cp-sidebar-greeting > a {
+    display: inline !important; font-size: 13px !important;
+  }
+  html[data-cui-plus] #sidebar #profile-links .cp-sidebar-actions {
+    display: grid !important; grid-template-columns: 1fr 1fr !important;
+    gap: 6px !important; margin-top: 0 !important; padding: 0 8px !important;
+  }
+  html[data-cui-plus] #sidebar #profile-links .cp-sidebar-actions > a {
+    justify-content: center !important; text-align: center !important;
+    padding: 8px 6px !important; font-size: 11.5px !important; white-space: nowrap !important;
+  }
+  /* Assignment chips must not inherit the filled-button style. */
+  html[data-cui-plus] #main-content .cp-assign-toolbar button.cp-assign-chip {
+    background: var(--cp-soft) !important; color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border) !important; box-shadow: none !important;
+  }
+  html[data-cui-plus] #main-content .cp-assign-toolbar button.cp-assign-chip[aria-pressed="true"] {
+    background: var(--cp-accent) !important; color: var(--cp-button-text, #fff) !important;
+    border-color: var(--cp-accent) !important;
+  }
+}
