@@ -1138,3 +1138,18 @@
     color: #fca5a5 !important;
   }
 }
+
+/* CUI Portal+ entry beside Notifications / Sign Out / User Manual. */
+@media screen {
+  html[data-cui-plus] .cp-sidebar-actions > a.cp-customizer-action {
+    display: inline-flex !important; align-items: center !important; gap: 6px !important;
+    background: var(--cp-accent) !important; color: var(--cp-button-text, #fff) !important;
+    border-color: var(--cp-accent) !important; font-weight: 650 !important;
+  }
+  html[data-cui-plus] .cp-sidebar-actions > a.cp-customizer-action .cp-nav-icon {
+    display: inline-flex !important; width: 14px !important; height: 14px !important;
+  }
+  html[data-cui-plus] .cp-sidebar-actions > a.cp-customizer-action .cp-nav-icon svg {
+    width: 14px !important; height: 14px !important;
+  }
+}
