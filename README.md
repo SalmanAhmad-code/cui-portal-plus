@@ -1,4 +1,4 @@
-# CUI Portal+ · v0.5.8.2
+# CUI Portal+ · v0.5.8.3
 
 A complete visual makeover for the COMSATS Abbottabad student portal at https://sis.cuiatd.edu.pk/ . This version follows the public ComsatsHub design direction: soft lavender surfaces, royal blue actions, Space Grotesk headings, IBM Plex Sans body text, clean white cards, and generous spacing.
 
@@ -69,6 +69,10 @@ Project files:
 - `tests/`: Node tests for settings normalization.
 
 Unofficial student extension. Not affiliated with or endorsed by COMSATS University. Inspired by ComsatsHub's public design; no ComsatsHub service integration or account access is added.
+
+## v0.5.8.3
+
+- Assignments Summary: course filter chips with counts, title search, status filter (Pending / Submitted / Not submitted), collapsible course groups ordered by nearest deadline, due badges (Due today / tomorrow / in N days / Missed), and a next-deadline strip. Last course/status filter is remembered locally. Original rows, links, and upload flow are untouched.
 
 ## v0.5.8.2
 
