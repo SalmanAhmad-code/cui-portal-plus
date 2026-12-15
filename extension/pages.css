@@ -1080,3 +1080,30 @@
     color: var(--cp-muted) !important; font: 400 13px var(--cp-font) !important;
   }
 }
+
+/* Semantic notification colours + submission confetti. */
+@media screen {
+  html[data-cui-plus] #main-content .notification.success {
+    background: color-mix(in srgb, #22c55e 14%, var(--cp-surface)) !important;
+    border-color: color-mix(in srgb, #22c55e 45%, var(--cp-border)) !important;
+    border-left: 4px solid #22c55e !important;
+    color: var(--cp-text) !important;
+    font-weight: 600 !important;
+  }
+  html[data-cui-plus] #main-content .notification.error {
+    background: color-mix(in srgb, #dc2626 12%, var(--cp-surface)) !important;
+    border-color: color-mix(in srgb, #dc2626 45%, var(--cp-border)) !important;
+    border-left: 4px solid #dc2626 !important;
+  }
+  html[data-cui-plus] #main-content .notification.attention {
+    background: color-mix(in srgb, #d97706 12%, var(--cp-surface)) !important;
+    border-color: color-mix(in srgb, #d97706 45%, var(--cp-border)) !important;
+    border-left: 4px solid #d97706 !important;
+  }
+  html[data-cui-plus] canvas.cp-confetti {
+    position: fixed !important; inset: 0 !important;
+    width: 100vw !important; height: 100vh !important;
+    pointer-events: none !important; z-index: 2147483000 !important;
+    background: transparent !important; border: 0 !important;
+  }
+}

@@ -1159,6 +1159,77 @@
     }
     apply();
   }
+  function celebration(main) {
+    const notice = main.querySelector(".notification.success");
+    if (
+      !notice ||
+      notice.dataset.cpCelebrated ||
+      notice.style.display === "none" ||
+      !/submitted|success/i.test(text(notice)) ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    notice.dataset.cpCelebrated = "1";
+    const canvas = el("canvas", "cp-confetti");
+    canvas.setAttribute("aria-hidden", "true");
+    own(canvas, document.body);
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const colors = ["#6d6df2", "#22c55e", "#f59e0b", "#38bdf8", "#f472b6", "#facc15"];
+    let width, height, particles = [];
+    const resize = () => {
+      width = canvas.width = innerWidth;
+      height = canvas.height = innerHeight;
+    };
+    resize();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 90; i++) {
+        particles.push({
+          x: side < 0 ? 0 : width,
+          y: height * 0.72,
+          vx: -side * (5 + Math.random() * 9),
+          vy: -(8 + Math.random() * 9),
+          size: 5 + Math.random() * 6,
+          rotation: Math.random() * Math.PI,
+          spin: (Math.random() - 0.5) * 0.35,
+          color: colors[i % colors.length],
+          circle: Math.random() < 0.35,
+        });
+      }
+    }
+    const started = performance.now();
+    let frame;
+    const tick = (time) => {
+      const elapsed = time - started;
+      context.clearRect(0, 0, width, height);
+      context.globalAlpha = elapsed > 2000 ? Math.max(0, 1 - (elapsed - 2000) / 800) : 1;
+      particles = particles.filter((particle) => particle.y < height + 30);
+      for (const particle of particles) {
+        particle.vy += 0.32;
+        particle.vx *= 0.99;
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+        particle.rotation += particle.spin;
+        context.save();
+        context.translate(particle.x, particle.y);
+        context.rotate(particle.rotation);
+        context.fillStyle = particle.color;
+        if (particle.circle) {
+          context.beginPath();
+          context.arc(0, 0, particle.size / 2, 0, Math.PI * 2);
+          context.fill();
+        } else context.fillRect(-particle.size / 2, -particle.size / 4, particle.size, particle.size / 2);
+        context.restore();
+      }
+      if (elapsed < 2800 && particles.length) frame = requestAnimationFrame(tick);
+      else canvas.remove();
+    };
+    frame = requestAnimationFrame(tick);
+    undo.push(() => {
+      cancelAnimationFrame(frame);
+      delete notice.dataset.cpCelebrated;
+    });
+  }
   function run() {
     pending = false;
     const main = document.getElementById("main-content");
@@ -1173,6 +1244,7 @@
       ecard,
       grids,
       assignments,
+      celebration,
       files,
       courseContents,
       timetable,
