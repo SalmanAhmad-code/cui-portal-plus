@@ -1,7 +1,7 @@
 {
   "name": "cui-portal-plus",
   "private": true,
-  "version": "0.5.8.2",
+  "version": "0.5.8.3",
   "scripts": {
     "test": "node --test tests/settings.test.cjs tests/identity.test.cjs"
   }

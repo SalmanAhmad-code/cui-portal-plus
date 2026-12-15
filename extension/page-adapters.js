@@ -927,6 +927,322 @@
       removeEventListener("afterprint", afterPrint);
     });
   }
+  function assignments(main) {
+    if (!/courseportal\.aspx$/i.test(location.pathname)) return;
+    const table =
+      main.querySelector("#DataContent_gvPortalSummary") ||
+      [...main.querySelectorAll("table")].find(
+        (candidate) =>
+          /course title/i.test(text(candidate.rows[0] || candidate)) &&
+          /deadline/i.test(text(candidate.rows[0] || candidate)),
+      );
+    if (!table || table.classList.contains("cp-assignments")) return;
+    const header = table.rows[0];
+    if (!header) return;
+    const column = (pattern) =>
+      [...header.cells].findIndex((cell) => pattern.test(text(cell)));
+    const courseAt = column(/course title/i);
+    const titleAt = column(/^title$/i);
+    const deadlineAt = column(/deadline/i);
+    const submissionAt = column(/submission/i);
+    if (courseAt < 0 || deadlineAt < 0) return;
+
+    const parseDeadline = (value) => {
+      const time = Date.parse(value.replace(/,/g, " ").replace(/\s+/g, " "));
+      return Number.isFinite(time) ? time : null;
+    };
+    const now = Date.now();
+    const entries = [...table.rows].slice(1).filter((row) => row.cells.length > deadlineAt).map((row) => {
+      const submission = submissionAt >= 0 ? text(row.cells[submissionAt]) : "";
+      const deadline = parseDeadline(text(row.cells[deadlineAt]));
+      return {
+        row,
+        course: text(row.cells[courseAt]) || "Other",
+        title: titleAt >= 0 ? text(row.cells[titleAt]) : "",
+        deadline,
+        state: /not\s*submitted/i.test(submission)
+          ? "missed"
+          : /submitted/i.test(submission)
+            ? "submitted"
+            : "pending",
+        display: row.style.display,
+      };
+    });
+    if (!entries.length) return;
+    mark(table, "cp-assignments");
+
+    const courses = [...new Set(entries.map((entry) => entry.course))];
+    const saved = (() => {
+      try {
+        return JSON.parse(localStorage.getItem("cuiPortalPlusAssignments")) || {};
+      } catch {
+        return {};
+      }
+    })();
+    const state = {
+      course: courses.includes(saved.course) ? saved.course : "all",
+      status: ["all", "pending", "submitted", "missed"].includes(saved.status)
+        ? saved.status
+        : "all",
+      query: "",
+      collapsed: new Set(),
+    };
+    const remember = () => {
+      try {
+        localStorage.setItem(
+          "cuiPortalPlusAssignments",
+          JSON.stringify({ course: state.course, status: state.status }),
+        );
+      } catch {}
+    };
+
+    const day = 86400000;
+    const dueLabel = (entry) => {
+      if (!entry.deadline) return null;
+      if (entry.state === "missed") return { text: "Missed", tone: "missed" };
+      if (entry.state !== "pending") return null;
+      const remaining = entry.deadline - now;
+      const minutes = Math.round(Math.abs(remaining) / 60000);
+      const clock =
+        minutes < 60
+          ? `${minutes} min`
+          : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+      if (remaining < 0)
+        return {
+          text: remaining > -day ? `Overdue by ${clock}` : `Overdue ${Math.ceil(-remaining / day)}d`,
+          tone: "missed",
+        };
+      if (remaining < day) return { text: `Due in ${clock}`, tone: "soon" };
+      const days = Math.ceil(remaining / day);
+      if (days === 1) return { text: "Due tomorrow", tone: "soon" };
+      if (days <= 7) return { text: `Due in ${days} days`, tone: "soon" };
+      return { text: `Due in ${days} days`, tone: "later" };
+    };
+    for (const entry of entries) {
+      mark(entry.row, `cp-assign-${entry.state}`);
+      if (submissionAt >= 0)
+        mark(entry.row.cells[submissionAt], `cp-submission-${entry.state}`);
+      const badge = dueLabel(entry);
+      if (badge) {
+        const node = own(el("span", `cp-due-badge cp-due-${badge.tone}`, badge.text), entry.row.cells[deadlineAt]);
+        entry.badge = node;
+      }
+    }
+
+    // Group rows by course; nearest pending deadline first inside a group,
+    // then the rest newest-first. Groups order by their nearest deadline.
+    const sortKey = (entry) =>
+      entry.state === "pending" && entry.deadline
+        ? entry.deadline
+        : Number.MAX_SAFE_INTEGER - (entry.deadline || 0);
+    const groups = courses
+      .map((course) => {
+        const rows = entries
+          .filter((entry) => entry.course === course)
+          .sort((a, b) => sortKey(a) - sortKey(b));
+        const next = rows.find((entry) => entry.state === "pending" && entry.deadline >= now);
+        return { course, rows, next: next?.deadline ?? Infinity };
+      })
+      .sort((a, b) => a.next - b.next);
+    const originalOrder = [...table.rows];
+    undo.push(() => {
+      const body = header.parentNode;
+      for (const row of originalOrder) body.append(row);
+      for (const entry of entries) entry.row.style.display = entry.display;
+    });
+    const groupHeaders = new Map();
+    for (const group of groups) {
+      const pending = group.rows.filter((entry) => entry.state === "pending").length;
+      const head = el("tr", "cp-assign-group");
+      const cell = el("td");
+      cell.colSpan = header.cells.length;
+      const button = el("button", "cp-assign-group-toggle");
+      button.type = "button";
+      button.setAttribute("aria-expanded", "true");
+      const nextText = group.next === Infinity ? "" : ` · next due ${new Date(group.next).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+      button.textContent = `${group.course}  ·  ${pending} pending${nextText}`;
+      button.addEventListener("click", () => {
+        if (state.collapsed.has(group.course)) state.collapsed.delete(group.course);
+        else state.collapsed.add(group.course);
+        button.setAttribute("aria-expanded", String(!state.collapsed.has(group.course)));
+        apply();
+      });
+      cell.append(button);
+      head.append(cell);
+      own(head, header.parentNode);
+      groupHeaders.set(group.course, head);
+      for (const entry of group.rows) header.parentNode.append(entry.row);
+    }
+
+    const emptyRow = el("tr", "cp-assign-empty");
+    const emptyCell = el("td", null, "No assignments match this filter.");
+    emptyCell.colSpan = header.cells.length;
+    emptyRow.append(emptyCell);
+    own(emptyRow, header.parentNode);
+
+    // Toolbar: next-deadline strip, search, course chips, status chips.
+    const toolbar = el("div", "cp-assign-toolbar");
+    const pendingEntries = entries
+      .filter((entry) => entry.state === "pending" && entry.deadline)
+      .sort((a, b) => a.deadline - b.deadline);
+    const next = pendingEntries[0];
+    const strip = el(
+      "p",
+      "cp-assign-next",
+      next
+        ? `Next deadline: ${next.title || "Assignment"} (${next.course}) — ${dueLabel(next)?.text.toLowerCase() || ""} · ${pendingEntries.length} pending`
+        : "No pending assignments. All clear.",
+    );
+    toolbar.append(strip);
+    const search = el("input", "cp-assign-search");
+    search.type = "search";
+    search.placeholder = "Search assignments…";
+    search.setAttribute("aria-label", "Search assignments");
+    search.addEventListener("input", () => {
+      state.query = search.value.trim().toLowerCase();
+      apply();
+    });
+    toolbar.append(search);
+    const chipRow = (options, current, pick) => {
+      const row = el("div", "cp-assign-chips");
+      for (const option of options) {
+        const chip = el("button", "cp-assign-chip", option.label);
+        chip.type = "button";
+        chip.dataset.value = option.value;
+        chip.setAttribute("aria-pressed", String(option.value === current()));
+        chip.addEventListener("click", () => {
+          pick(option.value);
+          remember();
+          apply();
+        });
+        row.append(chip);
+      }
+      toolbar.append(row);
+      return row;
+    };
+    const courseChips = chipRow(
+      [
+        { value: "all", label: `All courses (${entries.length})` },
+        ...groups.map((group) => ({
+          value: group.course,
+          label: `${group.course} (${group.rows.length})`,
+        })),
+      ],
+      () => state.course,
+      (value) => (state.course = value),
+    );
+    const count = (status) => entries.filter((entry) => entry.state === status).length;
+    const statusChips = chipRow(
+      [
+        { value: "all", label: "All" },
+        { value: "pending", label: `Pending (${count("pending")})` },
+        { value: "submitted", label: `Submitted (${count("submitted")})` },
+        { value: "missed", label: `Not submitted (${count("missed")})` },
+      ],
+      () => state.status,
+      (value) => (state.status = value),
+    );
+    const anchor = table.parentElement?.classList.contains("cp-table-scroll")
+      ? table.parentElement
+      : table;
+    own(toolbar, anchor.parentNode, anchor);
+
+    function apply() {
+      for (const chip of courseChips.children)
+        chip.setAttribute("aria-pressed", String(chip.dataset.value === state.course));
+      for (const chip of statusChips.children)
+        chip.setAttribute("aria-pressed", String(chip.dataset.value === state.status));
+      let visible = 0;
+      for (const group of groups) {
+        let groupVisible = 0;
+        for (const entry of group.rows) {
+          const show =
+            (state.course === "all" || entry.course === state.course) &&
+            (state.status === "all" || entry.state === state.status) &&
+            (!state.query ||
+              `${entry.course} ${entry.title}`.toLowerCase().includes(state.query));
+          entry.row.style.display =
+            show && !state.collapsed.has(group.course) ? entry.display : "none";
+          if (show) groupVisible++;
+        }
+        groupHeaders.get(group.course).style.display = groupVisible ? "" : "none";
+        visible += groupVisible;
+      }
+      emptyRow.style.display = visible ? "none" : "";
+    }
+    apply();
+  }
+  function celebration(main) {
+    const notice = main.querySelector(".notification.success");
+    if (
+      !notice ||
+      notice.dataset.cpCelebrated ||
+      notice.style.display === "none" ||
+      !/submitted|success/i.test(text(notice)) ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    notice.dataset.cpCelebrated = "1";
+    const canvas = el("canvas", "cp-confetti");
+    canvas.setAttribute("aria-hidden", "true");
+    own(canvas, document.body);
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const colors = ["#6d6df2", "#22c55e", "#f59e0b", "#38bdf8", "#f472b6", "#facc15"];
+    let width, height, particles = [];
+    const resize = () => {
+      width = canvas.width = innerWidth;
+      height = canvas.height = innerHeight;
+    };
+    resize();
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 90; i++) {
+        particles.push({
+          x: side < 0 ? 0 : width,
+          y: height * 0.72,
+          vx: -side * (5 + Math.random() * 9),
+          vy: -(8 + Math.random() * 9),
+          size: 5 + Math.random() * 6,
+          rotation: Math.random() * Math.PI,
+          spin: (Math.random() - 0.5) * 0.35,
+          color: colors[i % colors.length],
+          circle: Math.random() < 0.35,
+        });
+      }
+    }
+    const started = performance.now();
+    let frame;
+    const tick = (time) => {
+      const elapsed = time - started;
+      context.clearRect(0, 0, width, height);
+      context.globalAlpha = elapsed > 2000 ? Math.max(0, 1 - (elapsed - 2000) / 800) : 1;
+      particles = particles.filter((particle) => particle.y < height + 30);
+      for (const particle of particles) {
+        particle.vy += 0.32;
+        particle.vx *= 0.99;
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+        particle.rotation += particle.spin;
+        context.save();
+        context.translate(particle.x, particle.y);
+        context.rotate(particle.rotation);
+        context.fillStyle = particle.color;
+        if (particle.circle) {
+          context.beginPath();
+          context.arc(0, 0, particle.size / 2, 0, Math.PI * 2);
+          context.fill();
+        } else context.fillRect(-particle.size / 2, -particle.size / 4, particle.size, particle.size / 2);
+        context.restore();
+      }
+      if (elapsed < 2800 && particles.length) frame = requestAnimationFrame(tick);
+      else canvas.remove();
+    };
+    frame = requestAnimationFrame(tick);
+    undo.push(() => {
+      cancelAnimationFrame(frame);
+      delete notice.dataset.cpCelebrated;
+    });
+  }
   function run() {
     pending = false;
     const main = document.getElementById("main-content");
@@ -940,6 +1256,8 @@
     for (const adapter of [
       ecard,
       grids,
+      assignments,
+      celebration,
       files,
       courseContents,
       timetable,

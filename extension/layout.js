@@ -457,16 +457,17 @@
     }
 
     if (nav) {
-      const item = tx.own(element("li", "cp-customizer-nav"), nav);
+      const actions = sidebar?.querySelector(".cp-sidebar-actions");
       const link = element(
         "a",
-        "cp-customizer-link",
+        actions ? "cp-customizer-link cp-customizer-action" : "cp-customizer-link",
         `<span class="cp-nav-icon">${icons.settings}</span><span>CUI Portal+</span>`,
       );
+      if (actions) tx.own(link, actions);
+      else tx.own(element("li", "cp-customizer-nav"), nav).append(link);
       link.href = "#cui-portal-customize";
       link.setAttribute("aria-controls", "cp-customizer-page");
       link.setAttribute("aria-expanded", "false");
-      item.append(link);
       let frame;
       function close() {
         frame?.remove();

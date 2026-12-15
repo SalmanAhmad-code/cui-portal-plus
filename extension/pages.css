@@ -1014,3 +1014,197 @@
     margin-top: 0 !important;
   }
 }
+
+/* Assignments Summary: filter toolbar, course groups, due badges. */
+@media screen {
+  html[data-cui-plus] .cp-assign-toolbar {
+    display: grid; gap: 12px;
+    margin: 0 0 16px; padding: 16px 18px;
+    background: var(--cp-surface); border: 1px solid var(--cp-border);
+    border-radius: var(--cp-radius); text-align: left;
+  }
+  html[data-cui-plus] .cp-assign-next {
+    margin: 0 !important; padding: 0 !important;
+    font: 550 13.5px/1.6 var(--cp-font) !important; color: var(--cp-text) !important;
+  }
+  html[data-cui-plus] .cp-assign-search {
+    width: 100%; max-width: 420px; height: 42px; padding: 9px 13px;
+    background: var(--cp-bg) !important; color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border) !important; border-radius: 10px !important;
+    font: 400 13.5px var(--cp-font) !important; box-sizing: border-box;
+  }
+  html[data-cui-plus] .cp-assign-search:focus {
+    outline: none !important; border-color: var(--cp-accent) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--cp-accent) 28%, transparent) !important;
+  }
+  html[data-cui-plus] .cp-assign-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  html[data-cui-plus] .cp-assign-chip {
+    padding: 7px 12px !important; min-height: 0 !important;
+    background: var(--cp-soft) !important; color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border) !important; border-radius: 999px !important;
+    font: 550 12px/1.4 var(--cp-font) !important; cursor: pointer;
+  }
+  html[data-cui-plus] .cp-assign-chip[aria-pressed="true"] {
+    background: var(--cp-accent) !important; color: var(--cp-button-text, #fff) !important;
+    border-color: var(--cp-accent) !important;
+  }
+  html[data-cui-plus] .cp-assign-chip:focus-visible,
+  html[data-cui-plus] .cp-assign-group-toggle:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--cp-accent) 55%, transparent) !important;
+    outline-offset: 2px !important;
+  }
+  html[data-cui-plus] tr.cp-assign-group > td {
+    background: var(--cp-soft) !important; padding: 0 !important;
+    border-bottom: 1px solid var(--cp-border) !important;
+  }
+  html[data-cui-plus] .cp-assign-group-toggle {
+    display: block; width: 100%; text-align: left; cursor: pointer;
+    padding: 12px 16px !important; min-height: 0 !important;
+    background: transparent !important; color: var(--cp-text) !important;
+    border: 0 !important; border-radius: 0 !important;
+    font: 600 13.5px/1.5 var(--cp-heading) !important;
+  }
+  html[data-cui-plus] .cp-assign-group-toggle::before { content: "▾ "; color: var(--cp-muted); }
+  html[data-cui-plus] .cp-assign-group-toggle[aria-expanded="false"]::before { content: "▸ "; }
+  html[data-cui-plus] .cp-due-badge {
+    display: inline-block; margin-top: 5px; padding: 2px 8px;
+    border-radius: 999px; font: 600 10.5px/1.5 var(--cp-font); white-space: nowrap;
+  }
+  html[data-cui-plus] .cp-due-soon { background: color-mix(in srgb, #d97706 18%, transparent); color: #b45309; }
+  html[data-cui-plus="dark"] .cp-due-soon { color: #fbbf24; }
+  html[data-cui-plus] .cp-due-missed { background: color-mix(in srgb, #dc2626 16%, transparent); color: #b91c1c; }
+  html[data-cui-plus="dark"] .cp-due-missed { color: #fca5a5; }
+  html[data-cui-plus] .cp-due-later { background: var(--cp-soft); color: var(--cp-muted); }
+  html[data-cui-plus] tr.cp-assign-empty > td {
+    padding: 22px 16px !important; text-align: center;
+    color: var(--cp-muted) !important; font: 400 13px var(--cp-font) !important;
+  }
+}
+
+/* Semantic notification colours + submission confetti. */
+@media screen {
+  html[data-cui-plus] #main-content .notification.success {
+    background: color-mix(in srgb, #22c55e 14%, var(--cp-surface)) !important;
+    border-color: color-mix(in srgb, #22c55e 45%, var(--cp-border)) !important;
+    border-left: 4px solid #22c55e !important;
+    color: var(--cp-text) !important;
+    font-weight: 600 !important;
+  }
+  html[data-cui-plus] #main-content .notification.error {
+    background: color-mix(in srgb, #dc2626 12%, var(--cp-surface)) !important;
+    border-color: color-mix(in srgb, #dc2626 45%, var(--cp-border)) !important;
+    border-left: 4px solid #dc2626 !important;
+  }
+  html[data-cui-plus] #main-content .notification.attention {
+    background: color-mix(in srgb, #d97706 12%, var(--cp-surface)) !important;
+    border-color: color-mix(in srgb, #d97706 45%, var(--cp-border)) !important;
+    border-left: 4px solid #d97706 !important;
+  }
+  html[data-cui-plus] canvas.cp-confetti {
+    position: fixed !important; inset: 0 !important;
+    width: 100vw !important; height: 100vh !important;
+    pointer-events: none !important; z-index: 2147483000 !important;
+    background: transparent !important; border: 0 !important;
+  }
+}
+
+/* Assignment row state colours. */
+@media screen {
+  html[data-cui-plus] table.cp-assignments tr.cp-assign-submitted > td {
+    background: color-mix(in srgb, #22c55e 9%, var(--cp-surface)) !important;
+  }
+  html[data-cui-plus] table.cp-assignments td.cp-submission-submitted,
+  html[data-cui-plus] table.cp-assignments td.cp-submission-submitted * {
+    color: #16a34a !important; font-weight: 700 !important;
+  }
+  html[data-cui-plus="dark"] table.cp-assignments td.cp-submission-submitted,
+  html[data-cui-plus="dark"] table.cp-assignments td.cp-submission-submitted * {
+    color: #4ade80 !important;
+  }
+  html[data-cui-plus] table.cp-assignments td.cp-submission-pending,
+  html[data-cui-plus] table.cp-assignments td.cp-submission-pending * {
+    color: #b45309 !important; font-weight: 700 !important;
+  }
+  html[data-cui-plus="dark"] table.cp-assignments td.cp-submission-pending,
+  html[data-cui-plus="dark"] table.cp-assignments td.cp-submission-pending * {
+    color: #fbbf24 !important;
+  }
+  html[data-cui-plus] table.cp-assignments td.cp-submission-missed,
+  html[data-cui-plus] table.cp-assignments td.cp-submission-missed * {
+    color: #b91c1c !important; font-weight: 700 !important;
+  }
+  html[data-cui-plus="dark"] table.cp-assignments td.cp-submission-missed,
+  html[data-cui-plus="dark"] table.cp-assignments td.cp-submission-missed * {
+    color: #fca5a5 !important;
+  }
+}
+
+/* CUI Portal+ entry beside Notifications / Sign Out / User Manual. */
+@media screen {
+  html[data-cui-plus] .cp-sidebar-actions > a.cp-customizer-action {
+    display: inline-flex !important; align-items: center !important; gap: 6px !important;
+    background: var(--cp-accent) !important; color: var(--cp-button-text, #fff) !important;
+    border-color: var(--cp-accent) !important; font-weight: 650 !important;
+  }
+  html[data-cui-plus] .cp-sidebar-actions > a.cp-customizer-action .cp-nav-icon {
+    display: inline-flex !important; width: 14px !important; height: 14px !important;
+  }
+  html[data-cui-plus] .cp-sidebar-actions > a.cp-customizer-action .cp-nav-icon svg {
+    width: 14px !important; height: 14px !important;
+  }
+}
+
+/* Compact sidebar header: identity in ~40% less height, nav starts sooner. */
+@media screen {
+  html[data-cui-plus] #sidebar .cp-university-sidebar > center { padding-top: 14px !important; }
+  html[data-cui-plus] #sidebar .cp-university-sidebar #logo {
+    width: 44px !important; height: 44px !important; object-fit: contain !important;
+  }
+  html[data-cui-plus] #sidebar .cp-university-name {
+    padding: 8px 8px 12px !important; margin-bottom: 12px !important;
+  }
+  html[data-cui-plus] #sidebar .cp-university-name > b {
+    font-size: 13.5px !important; line-height: 1.3 !important; letter-spacing: 0 !important;
+  }
+  html[data-cui-plus] #sidebar .cp-university-name > span {
+    font-size: 10.5px !important; margin-top: 2px !important;
+  }
+  html[data-cui-plus] #sidebar .cp-university-name > small { display: none !important; }
+  html[data-cui-plus] #sidebar #profile-links { padding: 0 0 12px !important; }
+  html[data-cui-plus] #sidebar .cp-sidebar-greeting {
+    display: flex !important; align-items: baseline !important; gap: 5px !important;
+    padding: 0 8px 10px !important; font-size: 11.5px !important;
+  }
+  html[data-cui-plus] #sidebar .cp-sidebar-greeting > a {
+    display: inline !important; font-size: 13px !important;
+  }
+  html[data-cui-plus] #sidebar #profile-links .cp-sidebar-actions {
+    display: grid !important; grid-template-columns: 1fr 1fr !important;
+    gap: 6px !important; margin-top: 0 !important; padding: 0 8px !important;
+  }
+  html[data-cui-plus] #sidebar #profile-links .cp-sidebar-actions > a {
+    justify-content: center !important; text-align: center !important;
+    padding: 8px 6px !important; font-size: 11.5px !important; white-space: nowrap !important;
+  }
+  /* Assignment chips must not inherit the filled-button style. */
+  html[data-cui-plus] #main-content .cp-assign-toolbar button.cp-assign-chip {
+    background: var(--cp-soft) !important; color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border) !important; box-shadow: none !important;
+  }
+  html[data-cui-plus] #main-content .cp-assign-toolbar button.cp-assign-chip[aria-pressed="true"] {
+    background: var(--cp-accent) !important; color: var(--cp-button-text, #fff) !important;
+    border-color: var(--cp-accent) !important;
+  }
+}
+
+/* Sidebar actions: quiet secondary buttons, CUI Portal+ stays accent. */
+@media screen {
+  html[data-cui-plus] #sidebar #profile-links .cp-sidebar-actions > a:not(.cp-customizer-action) {
+    background: var(--cp-soft) !important; color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border) !important; box-shadow: none !important;
+    font-weight: 550 !important;
+  }
+  html[data-cui-plus] #sidebar #profile-links .cp-sidebar-actions > a:not(.cp-customizer-action):hover {
+    border-color: var(--cp-accent) !important; color: var(--cp-text) !important;
+  }
+}
