@@ -999,11 +999,21 @@
     const day = 86400000;
     const dueLabel = (entry) => {
       if (!entry.deadline) return null;
-      const days = Math.ceil((entry.deadline - now) / day);
       if (entry.state === "missed") return { text: "Missed", tone: "missed" };
       if (entry.state !== "pending") return null;
-      if (days < 0) return { text: `Overdue ${-days}d`, tone: "missed" };
-      if (days === 0) return { text: "Due today", tone: "soon" };
+      const remaining = entry.deadline - now;
+      const minutes = Math.round(Math.abs(remaining) / 60000);
+      const clock =
+        minutes < 60
+          ? `${minutes} min`
+          : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+      if (remaining < 0)
+        return {
+          text: remaining > -day ? `Overdue by ${clock}` : `Overdue ${Math.ceil(-remaining / day)}d`,
+          tone: "missed",
+        };
+      if (remaining < day) return { text: `Due in ${clock}`, tone: "soon" };
+      const days = Math.ceil(remaining / day);
       if (days === 1) return { text: "Due tomorrow", tone: "soon" };
       if (days <= 7) return { text: `Due in ${days} days`, tone: "soon" };
       return { text: `Due in ${days} days`, tone: "later" };
