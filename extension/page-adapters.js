@@ -1009,6 +1009,9 @@
       return { text: `Due in ${days} days`, tone: "later" };
     };
     for (const entry of entries) {
+      mark(entry.row, `cp-assign-${entry.state}`);
+      if (submissionAt >= 0)
+        mark(entry.row.cells[submissionAt], `cp-submission-${entry.state}`);
       const badge = dueLabel(entry);
       if (badge) {
         const node = own(el("span", `cp-due-badge cp-due-${badge.tone}`, badge.text), entry.row.cells[deadlineAt]);
