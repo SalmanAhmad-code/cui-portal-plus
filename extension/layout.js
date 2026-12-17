@@ -497,6 +497,18 @@
               layoutScriptURL ||
                 new URL("../extension/layout.js", location.href),
             ).href;
+        // Portal inline scripts can leak as visible text under the studio.
+        for (const node of [...document.body.childNodes]) {
+          if (
+            node.nodeType === 3 &&
+            /\(function\s*\(/.test(node.textContent)
+          ) {
+            const marker = document.createComment("CUI hidden script text");
+            node.before(marker);
+            node.remove();
+            tx.undo.push(() => marker.replaceWith(node));
+          }
+        }
         selectedBeforeStudio = selectedLink;
         studioOpen = true;
         selectNav(link);
