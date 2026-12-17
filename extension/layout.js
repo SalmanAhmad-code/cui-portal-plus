@@ -470,6 +470,7 @@
       link.setAttribute("aria-expanded", "false");
       let frame;
       function close() {
+        main.querySelector(".cp-customizer-skeleton")?.remove();
         frame?.remove();
         frame = null;
         main.classList.remove("cp-customizing");
@@ -497,16 +498,43 @@
               layoutScriptURL ||
                 new URL("../extension/layout.js", location.href),
             ).href;
+        // Portal inline scripts can leak as visible text under the studio.
+        for (const node of [...document.body.childNodes]) {
+          if (
+            node.nodeType === 3 &&
+            /\(function\s*\(/.test(node.textContent)
+          ) {
+            const marker = document.createComment("CUI hidden script text");
+            node.before(marker);
+            node.remove();
+            tx.undo.push(() => marker.replaceWith(node));
+          }
+        }
         selectedBeforeStudio = selectedLink;
         studioOpen = true;
         selectNav(link);
-        main.append(frame);
+        const skeleton = element("div", "cp-customizer-skeleton");
+        skeleton.setAttribute("aria-hidden", "true");
+        skeleton.innerHTML =
+          '<div class="cp-skel-title"></div><div class="cp-skel-card"></div><div class="cp-skel-card"></div><div class="cp-skel-row"></div><div class="cp-skel-row"></div>';
+        frame.dataset.skeleton = "1";
+        frame.addEventListener("load", () => skeleton.remove(), { once: true });
+        main.append(skeleton, frame);
         main.classList.add("cp-customizing");
         link.setAttribute("aria-expanded", "true");
         frame.focus();
       }
       link.addEventListener("click", open);
       function message(event) {
+        if (
+          frame &&
+          event.source === frame.contentWindow &&
+          event.data?.type === "cui-customizer-height" &&
+          Number.isFinite(event.data.height)
+        ) {
+          frame.style.height = `${Math.ceil(event.data.height)}px`;
+          return;
+        }
         if (
           frame &&
           event.source === frame.contentWindow &&
