@@ -1209,17 +1209,10 @@
   }
 }
 
-/* Appearance studio: one scroll only (inside the studio), no page scroll. */
+/* Appearance studio: iframe grows to full content height, page scrolls. */
 @media screen {
-  html[data-cui-plus]:has(#main-content.cp-customizing),
-  html[data-cui-plus]:has(#main-content.cp-customizing) body {
-    overflow: hidden !important;
-  }
-  html[data-cui-plus] #main-content.cp-customizing {
-    padding-bottom: 16px !important;
-  }
   html[data-cui-plus] #main-content.cp-customizing > .cp-customizer-host {
-    height: calc(100dvh - 48px) !important;
     min-height: 0 !important;
+    overflow: hidden !important;
   }
 }

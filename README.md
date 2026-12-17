@@ -72,7 +72,7 @@ Unofficial student extension. Not affiliated with or endorsed by COMSATS Univers
 
 ## v0.5.8.4
 
-- Appearance studio: single scroll inside the studio (page scroll locked while open, studio fits the viewport, portal footer no longer peeks below).
+- Appearance studio: no inner scrollbar — the studio grows to its full height and the page scrolls as one.
 
 ## v0.5.8.3
 

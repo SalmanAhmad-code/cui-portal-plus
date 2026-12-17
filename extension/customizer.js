@@ -145,7 +145,8 @@
  }
  document.querySelectorAll('[data-theme]').forEach(button=>button.addEventListener('click',()=>update({theme:button.dataset.theme})));
  const editor=$('editor');if(editor)editor.addEventListener('submit',event=>event.preventDefault());
- const closeButton=$('close');if(closeButton)closeButton.addEventListener('click',()=>parent.postMessage('cui-customizer-close','*'));
+ const reportHeight=()=>parent.postMessage({type:'cui-customizer-height',height:document.documentElement.scrollHeight},'*');new ResizeObserver(reportHeight).observe(document.documentElement);addEventListener('load',reportHeight);reportHeight();
+const closeButton=$('close');if(closeButton)closeButton.addEventListener('click',()=>parent.postMessage('cui-customizer-close','*'));
 
  const quickStart=$('panel-quick-start');
  if(quickStart)quickStart.addEventListener('toggle',()=>{if(!quickStart.open)quickStart.open=true;});

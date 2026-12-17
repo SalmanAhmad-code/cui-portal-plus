@@ -510,6 +510,15 @@
         if (
           frame &&
           event.source === frame.contentWindow &&
+          event.data?.type === "cui-customizer-height" &&
+          Number.isFinite(event.data.height)
+        ) {
+          frame.style.height = `${Math.ceil(event.data.height)}px`;
+          return;
+        }
+        if (
+          frame &&
+          event.source === frame.contentWindow &&
           event.data === "cui-customizer-close"
         ) {
           close();
