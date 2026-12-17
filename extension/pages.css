@@ -1217,3 +1217,48 @@
     overflow: hidden !important;
   }
 }
+
+/* Missing-documents popup polish. */
+@media screen {
+  html[data-cui-plus] #combinedpopup .popup-title {
+    font: 600 20px/1.35 var(--cp-heading) !important; color: var(--cp-text) !important;
+    text-align: left !important; border: 0 !important; padding: 0 0 14px !important;
+    border-bottom: 2px solid #d92d20 !important; margin-bottom: 18px !important;
+  }
+  html[data-cui-plus] #combinedpopup .grid-table {
+    border: 1px solid var(--cp-border) !important; border-radius: 12px !important;
+    overflow: hidden !important; background: var(--cp-surface) !important;
+  }
+  html[data-cui-plus] #combinedpopup .grid-table th {
+    background: var(--cp-soft) !important; color: var(--cp-text) !important;
+    font-size: 12px !important; padding: 12px 14px !important;
+  }
+  html[data-cui-plus] #combinedpopup .grid-table td {
+    padding: 14px !important; font-size: 13px !important; color: var(--cp-text) !important;
+    border-top: 1px solid var(--cp-border) !important; background: transparent !important;
+  }
+  html[data-cui-plus] #combinedpopup .grid-table td:nth-child(4) span {
+    display: inline-block !important; padding: 3px 10px !important; border-radius: 999px !important;
+    background: rgba(217, 45, 32, .12) !important; color: #d92d20 !important;
+    font-size: 12px !important; font-weight: 600 !important; white-space: nowrap !important;
+  }
+  html[data-cui-plus] #combinedpopup .popup-close-hint {
+    color: var(--cp-muted) !important; font-size: 12px !important;
+    text-align: center !important; padding-top: 16px !important;
+  }
+  /* Studio loading skeleton: no blank flash while the iframe loads. */
+  html[data-cui-plus] #main-content.cp-customizing > .cp-customizer-skeleton {
+    max-width: 980px; margin: 28px auto; padding: 0 32px; display: grid; gap: 14px;
+  }
+  html[data-cui-plus] .cp-customizer-skeleton > div {
+    border-radius: 14px; background: linear-gradient(100deg, var(--cp-soft) 40%, var(--cp-surface) 50%, var(--cp-soft) 60%);
+    background-size: 200% 100%; animation: cp-skel 1.2s infinite linear;
+  }
+  html[data-cui-plus] .cp-skel-title { height: 34px; width: 220px; }
+  html[data-cui-plus] .cp-skel-card { height: 150px; }
+  html[data-cui-plus] .cp-skel-row { height: 64px; }
+  @keyframes cp-skel { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    html[data-cui-plus] .cp-customizer-skeleton > div { animation: none; }
+  }
+}

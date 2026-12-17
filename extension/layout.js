@@ -470,6 +470,7 @@
       link.setAttribute("aria-expanded", "false");
       let frame;
       function close() {
+        main.querySelector(".cp-customizer-skeleton")?.remove();
         frame?.remove();
         frame = null;
         main.classList.remove("cp-customizing");
@@ -512,7 +513,13 @@
         selectedBeforeStudio = selectedLink;
         studioOpen = true;
         selectNav(link);
-        main.append(frame);
+        const skeleton = element("div", "cp-customizer-skeleton");
+        skeleton.setAttribute("aria-hidden", "true");
+        skeleton.innerHTML =
+          '<div class="cp-skel-title"></div><div class="cp-skel-card"></div><div class="cp-skel-card"></div><div class="cp-skel-row"></div><div class="cp-skel-row"></div>';
+        frame.dataset.skeleton = "1";
+        frame.addEventListener("load", () => skeleton.remove(), { once: true });
+        main.append(skeleton, frame);
         main.classList.add("cp-customizing");
         link.setAttribute("aria-expanded", "true");
         frame.focus();
