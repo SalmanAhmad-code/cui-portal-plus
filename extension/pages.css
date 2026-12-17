@@ -1200,12 +1200,13 @@
 /* Sidebar actions: quiet secondary buttons, CUI Portal+ stays accent. */
 @media screen {
   html[data-cui-plus] #sidebar #profile-links .cp-sidebar-actions > a:not(.cp-customizer-action) {
-    background: var(--cp-soft) !important; color: var(--cp-text) !important;
+    background: color-mix(in srgb, var(--cp-sidebar-text, var(--cp-text)) 12%, transparent) !important;
+    color: var(--cp-sidebar-text, var(--cp-text)) !important;
     border: 1px solid var(--cp-border) !important; box-shadow: none !important;
     font-weight: 550 !important;
   }
   html[data-cui-plus] #sidebar #profile-links .cp-sidebar-actions > a:not(.cp-customizer-action):hover {
-    border-color: var(--cp-accent) !important; color: var(--cp-text) !important;
+    border-color: var(--cp-accent) !important; color: var(--cp-sidebar-text, var(--cp-text)) !important;
   }
 }
 
