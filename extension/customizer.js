@@ -145,7 +145,7 @@
  }
  document.querySelectorAll('[data-theme]').forEach(button=>button.addEventListener('click',()=>update({theme:button.dataset.theme})));
  const editor=$('editor');if(editor)editor.addEventListener('submit',event=>event.preventDefault());
- const reportHeight=()=>parent.postMessage({type:'cui-customizer-height',height:document.documentElement.scrollHeight},'*');new ResizeObserver(reportHeight).observe(document.documentElement);addEventListener('load',reportHeight);reportHeight();
+ const reportHeight=()=>parent.postMessage({type:'cui-customizer-height',height:Math.ceil(document.body.getBoundingClientRect().height)},'*');new ResizeObserver(reportHeight).observe(document.documentElement);addEventListener('load',reportHeight);reportHeight();
 document.querySelectorAll('[data-reset]').forEach(button=>button.addEventListener('click',()=>{const key=button.dataset.reset;update({[key]:api.DEFAULTS[key]});const input=$(key);if(input)input.value=api.DEFAULTS[key];}));
 const closeButton=$('close');if(closeButton)closeButton.addEventListener('click',()=>parent.postMessage('cui-customizer-close','*'));
 
