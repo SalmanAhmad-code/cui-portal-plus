@@ -1172,6 +1172,64 @@
     }
     apply();
   }
+
+  function marksForecast(main) {
+    const quiz = main.querySelector("#DataContent_gvQuiz_lblProjectedMarks");
+    if (!quiz || main.querySelector(".cp-marks-forecast")) return;
+    const num = (id) => {
+      const el = main.querySelector(id);
+      const v = el ? parseFloat(el.textContent) : NaN;
+      return Number.isFinite(v) ? v : null;
+    };
+    const theoryParts = [
+      ["Quizzes", num("#DataContent_gvQuiz_lblProjectedMarks"), 15],
+      ["Assignments", num("#DataContent_gvAssignments_lblProjectedMarks"), 10],
+      ["Midterm", num("#DataContent_gvSessional1_lblProjectedMarks"), 25],
+    ].filter(([, v]) => v !== null);
+    const labParts = [
+      ["Lab assignments", num("#DataContent_gvLabAssignments_lblProjectedMarks"), 25],
+      ["Lab midterm", num("#DataContent_gvLabSessional1_lblProjectedMarks"), 25],
+    ].filter(([, v]) => v !== null);
+    if (!theoryParts.length && !labParts.length) return;
+    const GRADES = [
+      ["A", 85, 4.0], ["A-", 80, 3.66], ["B+", 75, 3.33], ["B", 71, 3.0],
+      ["B-", 68, 2.66], ["C+", 64, 2.33], ["C", 61, 2.0], ["D", 50, 1.0],
+    ];
+    const gradeFor = (marks) =>
+      GRADES.find(([, min]) => Math.round(marks) >= min) || ["F", 0, 0];
+    const section = (title, parts, finalWeight) => {
+      const internal = parts.reduce((s, [, v]) => s + v, 0);
+      const internalMax = parts.reduce((s, [, , w]) => s + w, 0);
+      const pct = internalMax ? (internal / internalMax) * 100 : 0;
+      const forecast = internal + (pct / 100) * finalWeight;
+      const [g, , gp] = gradeFor(forecast);
+      const rows = GRADES.slice(0, 6).map(([name, min]) => {
+        const need = min - internal;
+        const state = need <= 0 ? "Already secured" :
+          need > finalWeight ? "Not possible" :
+          `Need ${need.toFixed(1)} / ${finalWeight} in final`;
+        const cls = need <= 0 ? "cp-ok" : need > finalWeight ? "cp-no" : "";
+        return `<tr><td>${name} (${min}+)</td><td class="${cls}">${state}</td></tr>`;
+      }).join("");
+      return `<div class="cp-mf-col"><h4>${title}</h4>
+        <p class="cp-mf-internal">Internal marks <b>${internal.toFixed(2)} / ${internalMax}</b> (${pct.toFixed(1)}%)</p>
+        <p class="cp-mf-parts">${parts.map(([n, v, w]) => `${n} ${v.toFixed(2)}/${w}`).join(" · ")}</p>
+        <p class="cp-mf-forecast">Forecast if final goes like internal: <b>${forecast.toFixed(1)} / 100 · ${g} (${gp.toFixed(2)})</b></p>
+        <table class="cp-mf-targets">${rows}</table></div>`;
+    };
+    const panel = document.createElement("section");
+    panel.className = "cp-marks-forecast";
+    panel.innerHTML = `<h3>GPA forecast &amp; targets</h3>
+      <p class="cp-mf-note">From your projected internal marks on this page. Final exam weight is 50. Forecast assumes your final percentage matches your internal percentage — a guide, not a promise.</p>
+      <div class="cp-mf-grid">
+      ${theoryParts.length ? section("Theory", theoryParts, 50) : ""}
+      ${labParts.length ? section("Lab", labParts, 50) : ""}
+      </div>`;
+    const anchor = main.querySelector("#DataContent_gvQuiz")?.closest("div");
+    (anchor?.parentElement || main).prepend(panel);
+    undo.push(() => panel.remove());
+  }
+
   function celebration(main) {
     const notice = main.querySelector(".notification.success");
     if (
@@ -1258,6 +1316,7 @@
       grids,
       assignments,
       celebration,
+      marksForecast,
       files,
       courseContents,
       timetable,

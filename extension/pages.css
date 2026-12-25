@@ -1262,3 +1262,24 @@
     html[data-cui-plus] .cp-customizer-skeleton > div { animation: none; }
   }
 }
+
+/* Course marks: GPA forecast & targets panel. */
+@media screen {
+  html[data-cui-plus] .cp-marks-forecast {
+    background: var(--cp-surface) !important; color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border) !important; border-radius: var(--cp-radius, 14px) !important;
+    padding: 20px !important; margin: 0 0 18px !important;
+  }
+  html[data-cui-plus] .cp-marks-forecast h3 { margin: 0 0 6px !important; font-size: 17px !important; }
+  html[data-cui-plus] .cp-mf-note { color: var(--cp-muted) !important; font-size: 12px !important; margin: 0 0 16px !important; }
+  html[data-cui-plus] .cp-mf-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 18px !important; }
+  @media (max-width: 800px) { html[data-cui-plus] .cp-mf-grid { grid-template-columns: 1fr !important; } }
+  html[data-cui-plus] .cp-mf-col h4 { margin: 0 0 8px !important; font-size: 14px !important; }
+  html[data-cui-plus] .cp-mf-internal { margin: 0 0 4px !important; font-size: 14px !important; }
+  html[data-cui-plus] .cp-mf-parts { color: var(--cp-muted) !important; font-size: 12px !important; margin: 0 0 10px !important; }
+  html[data-cui-plus] .cp-mf-forecast { margin: 0 0 12px !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-mf-targets { width: 100% !important; border-collapse: collapse !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-mf-targets td { padding: 7px 8px !important; border-top: 1px solid var(--cp-border) !important; }
+  html[data-cui-plus] .cp-mf-targets .cp-ok { color: #12805c !important; font-weight: 600 !important; }
+  html[data-cui-plus] .cp-mf-targets .cp-no { color: #d92d20 !important; }
+}

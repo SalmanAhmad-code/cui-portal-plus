@@ -1,4 +1,4 @@
-# CUI Portal+ · v0.5.8.4
+# CUI Portal+ · v0.5.8.5
 
 A complete visual makeover for the COMSATS Abbottabad student portal at https://sis.cuiatd.edu.pk/ . This version follows the public ComsatsHub design direction: soft lavender surfaces, royal blue actions, Space Grotesk headings, IBM Plex Sans body text, clean white cards, and generous spacing.
 
@@ -72,6 +72,7 @@ Unofficial student extension. Not affiliated with or endorsed by COMSATS Univers
 
 ## v0.5.8.4
 
+- Course marks page: GPA forecast & targets panel — internal marks, forecast grade, and final-exam marks needed for each target grade.
 - Appearance studio: no inner scrollbar — the studio grows to its full height and the page scrolls as one. Compact header (no hero), Quick start first, theme collection below, accordion descriptions, styled theme import, consistent theme icons, slider resets, and leaked portal script text hidden while the studio is open.
 
 ## v0.5.8.3
