@@ -1185,15 +1185,16 @@
       const vals = ids.map(num).filter((v) => v !== null);
       return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
     };
-    const theoryInternal = sum([
-      "#DataContent_gvQuiz_lblProjectedMarks",
-      "#DataContent_gvAssignments_lblProjectedMarks",
-      "#DataContent_gvSessional1_lblProjectedMarks",
-    ]);
-    const labInternal = sum([
-      "#DataContent_gvLabAssignments_lblProjectedMarks",
-      "#DataContent_gvLabSessional1_lblProjectedMarks",
-    ]);
+    // Classify every projected-marks element by its grid: lab grids go to
+    // lab, everything else (quiz, assignments, midterm under any grid name)
+    // goes to theory.
+    let theoryInternal = null, labInternal = null;
+    for (const el of main.querySelectorAll('[id$="_lblProjectedMarks"]')) {
+      const v = parseFloat(el.textContent);
+      if (!Number.isFinite(v)) continue;
+      if (/gvLab/i.test(el.id)) labInternal = (labInternal || 0) + v;
+      else theoryInternal = (theoryInternal || 0) + v;
+    }
     if (theoryInternal === null && labInternal === null) return;
     const GRADES = [
       ["A", 85, 4.0], ["A-", 80, 3.66], ["B+", 75, 3.33], ["B", 71, 3.0],
