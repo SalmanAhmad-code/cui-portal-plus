@@ -1172,6 +1172,87 @@
     }
     apply();
   }
+
+  function marksForecast(main) {
+    const quiz = main.querySelector("#DataContent_gvQuiz_lblProjectedMarks");
+    if (!quiz || main.querySelector(".cp-marks-forecast")) return;
+    const num = (id) => {
+      const el = main.querySelector(id);
+      const v = el ? parseFloat(el.textContent) : NaN;
+      return Number.isFinite(v) ? v : null;
+    };
+    const sum = (ids) => {
+      const vals = ids.map(num).filter((v) => v !== null);
+      return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
+    };
+    // Classify every projected-marks element by its grid: lab grids go to
+    // lab, everything else (quiz, assignments, midterm under any grid name)
+    // goes to theory.
+    let theoryInternal = null, labInternal = null;
+    for (const el of main.querySelectorAll('[id$="_lblProjectedMarks"]')) {
+      const v = parseFloat(el.textContent);
+      if (!Number.isFinite(v)) continue;
+      if (/gvLab/i.test(el.id)) labInternal = (labInternal || 0) + v;
+      else theoryInternal = (theoryInternal || 0) + v;
+    }
+    if (theoryInternal === null && labInternal === null) return;
+    const GRADES = [
+      ["A", 85, 4.0], ["A-", 80, 3.66], ["B+", 75, 3.33], ["B", 71, 3.0],
+      ["B-", 68, 2.66], ["C+", 64, 2.33], ["C", 61, 2.0], ["D", 50, 1.0],
+    ];
+    const gradeFor = (marks) =>
+      GRADES.find(([, min]) => Math.round(marks) >= min) || ["F", 0, 0];
+    // Credit hours from the course header, e.g. "(2+1)" = theory 2 + lab 1.
+    // No such element means a non-lab course, default 3 credit hours.
+    const creditText = main.querySelector("#DataContent_lbCreditHours")?.textContent || "";
+    const creditMatch = creditText.match(/(\d+)\s*\+\s*(\d+)/);
+    const defaultTheoryCredits = creditMatch ? creditMatch[1] : "3";
+    const defaultLabCredits = creditMatch ? creditMatch[2] : "0";
+    const panel = document.createElement("section");
+    panel.className = "cp-marks-forecast";
+    panel.innerHTML = `<h3>GPA forecast &amp; targets</h3>
+      <p class="cp-mf-note">Theory and lab combine into one result, weighted by credit hours:
+      Forecast = ((Theory × Theory credits) + (Lab × Lab credits)) ÷ (Theory credits + Lab credits).
+      Final weight is 50. Forecast assumes your final percentage matches your internal percentage.</p>
+      <div class="cp-mf-credits">
+        <label>Theory credits <input type="number" min="0" max="6" step="1" value="${defaultTheoryCredits}" data-cp-theory-credits></label>
+        <label>Lab credits <input type="number" min="0" max="6" step="1" value="${defaultLabCredits}" data-cp-lab-credits></label>
+      </div>
+      <div class="cp-mf-body"></div>`;
+    const body = panel.querySelector(".cp-mf-body");
+    const render = () => {
+      const tc = theoryInternal === null ? 0 :
+        Math.max(0, parseFloat(panel.querySelector("[data-cp-theory-credits]").value) || 0);
+      const lc = labInternal === null ? 0 :
+        Math.max(0, parseFloat(panel.querySelector("[data-cp-lab-credits]").value) || 0);
+      const total = tc + lc;
+      if (!total) { body.innerHTML = "<p>Set credit hours to see the forecast.</p>"; return; }
+      const internal = ((theoryInternal || 0) * tc + (labInternal || 0) * lc) / total;
+      const pct = (internal / 50) * 100;
+      const forecast = internal + (pct / 100) * 50;
+      const [g, , gp] = gradeFor(forecast);
+      const rows = GRADES.slice(0, 6).map(([name, min]) => {
+        const need = min - internal;
+        const state = need <= 0 ? "Already secured" :
+          need > 50 ? "Not possible" :
+          `Need ${need.toFixed(1)} / 50 across finals`;
+        const cls = need <= 0 ? "cp-ok" : need > 50 ? "cp-no" : "";
+        return `<tr><td>${name} (${min}+)</td><td class="${cls}">${state}</td></tr>`;
+      }).join("");
+      body.innerHTML = `
+        <p class="cp-mf-internal">Combined internal marks <b>${internal.toFixed(2)} / 50</b> (${pct.toFixed(1)}%)
+        ${theoryInternal !== null ? `· Theory ${theoryInternal.toFixed(2)}/50` : ""}
+        ${labInternal !== null ? `· Lab ${labInternal.toFixed(2)}/50` : ""}</p>
+        <p class="cp-mf-forecast">Forecast if finals go like internal: <b>${forecast.toFixed(1)} / 100 · ${g} (${gp.toFixed(2)})</b></p>
+        <table class="cp-mf-targets">${rows}</table>`;
+    };
+    panel.addEventListener("input", render);
+    render();
+    const anchor = main.querySelector("#DataContent_gvQuiz")?.closest("div");
+    (anchor?.parentElement || main).prepend(panel);
+    undo.push(() => panel.remove());
+  }
+
   function celebration(main) {
     const notice = main.querySelector(".notification.success");
     if (
@@ -1258,6 +1339,7 @@
       grids,
       assignments,
       celebration,
+      marksForecast,
       files,
       courseContents,
       timetable,
