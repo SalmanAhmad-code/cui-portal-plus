@@ -1201,6 +1201,12 @@
     ];
     const gradeFor = (marks) =>
       GRADES.find(([, min]) => Math.round(marks) >= min) || ["F", 0, 0];
+    // Credit hours from the course header, e.g. "(2+1)" = theory 2 + lab 1.
+    // No such element means a non-lab course, default 3 credit hours.
+    const creditText = main.querySelector("#DataContent_lbCreditHours")?.textContent || "";
+    const creditMatch = creditText.match(/(\d+)\s*\+\s*(\d+)/);
+    const defaultTheoryCredits = creditMatch ? creditMatch[1] : "3";
+    const defaultLabCredits = creditMatch ? creditMatch[2] : "0";
     const panel = document.createElement("section");
     panel.className = "cp-marks-forecast";
     panel.innerHTML = `<h3>GPA forecast &amp; targets</h3>
@@ -1208,8 +1214,8 @@
       Forecast = ((Theory × Theory credits) + (Lab × Lab credits)) ÷ (Theory credits + Lab credits).
       Final weight is 50. Forecast assumes your final percentage matches your internal percentage.</p>
       <div class="cp-mf-credits">
-        <label>Theory credits <input type="number" min="0" max="6" step="1" value="3" data-cp-theory-credits></label>
-        <label>Lab credits <input type="number" min="0" max="6" step="1" value="1" data-cp-lab-credits></label>
+        <label>Theory credits <input type="number" min="0" max="6" step="1" value="${defaultTheoryCredits}" data-cp-theory-credits></label>
+        <label>Lab credits <input type="number" min="0" max="6" step="1" value="${defaultLabCredits}" data-cp-lab-credits></label>
       </div>
       <div class="cp-mf-body"></div>`;
     const body = panel.querySelector(".cp-mf-body");
