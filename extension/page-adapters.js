@@ -3,7 +3,9 @@
   let preferences = PortalSettings.normalize(null),
     undo = [],
     mounted = null,
-    pending = false;
+    pending = false,
+    trackerKey = null,
+    trackerRun = 0;
   const mark = (node, name) => {
     if (!node.classList.contains(name)) {
       node.classList.add(name);
@@ -136,6 +138,8 @@
     for (const action of undo.reverse()) action();
     undo = [];
     mounted = null;
+    trackerKey = null;
+    trackerRun++;
   }
   function ecard(main) {
     if (!/studentecard\.aspx$/i.test(location.pathname)) return;
@@ -1253,6 +1257,489 @@
     undo.push(() => panel.remove());
   }
 
+  // New marks & uploads tracker (contributed by Qasim Shabir).
+  // Compares the marks / course files visible on this page with a local
+  // snapshot from the last visit and highlights what is new or changed.
+  // Only hashes are stored: item identities and mark/file fingerprints are
+  // SHA-256 hashed, scoped per student by the hashed enrollment from
+  // identity.js. Actual mark values and file names are never saved, and
+  // nothing is sent anywhere. Pending highlights stay until the student
+  // clicks "Mark all seen".
+  async function updatesTracker(main) {
+    if (main.querySelector(".cp-updates-tracker")) return;
+    const path = location.pathname.toLowerCase();
+    const onContentsPage =
+      /courseportalcontentssummary\.aspx$/.test(path) ||
+      /content|download|material/.test(path);
+    const onMarksPage =
+      /qamarks|quizassignmentmarks|assignmentmarks|marks|result|grade/.test(
+        path,
+      ) || Boolean(main.querySelector('[id$="_lblProjectedMarks"]'));
+    if (!onContentsPage && !onMarksPage) {
+      // Still allow a strong generic signal from table headers below.
+      const strong = [...main.querySelectorAll("table")].some((table) => {
+        const head = text(table.rows[0] || table);
+        return (
+          (/obtained/i.test(head) && /total|max/i.test(head)) ||
+          (/download\s*files?/i.test(head) && /upload\s*date/i.test(head))
+        );
+      });
+      if (!strong) return;
+    }
+    const key = location.href;
+    if (trackerKey === key) return;
+
+    const normalize = (value) =>
+      String(value || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    const hash = async (value) => {
+      const input = `cui-portal-plus-updates-v1:${value}`;
+      try {
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          encoder.encode(input),
+        );
+        return [...new Uint8Array(digest)]
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("")
+          .slice(0, 32);
+      } catch {
+        let h1 = 0xdeadbeef;
+        let h2 = 0x41c6ce57;
+        for (let i = 0; i < input.length; i++) {
+          const code = input.charCodeAt(i);
+          h1 = Math.imul(h1 ^ code, 2654435761);
+          h2 = Math.imul(h2 ^ code, 1597334677);
+        }
+        h1 =
+          Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+          Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 =
+          Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+          Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (
+          (h2 >>> 0).toString(16).padStart(8, "0") +
+          (h1 >>> 0).toString(16).padStart(8, "0")
+        );
+      }
+    };
+    const skipped = (node) =>
+      !node ||
+      node.closest(
+        ".cp-original-ecard,.cp-profile-card,.cp-customizer-host," +
+          ".cp-marks-forecast,.cp-updates-tracker,.cp-bulk-toolbar",
+      );
+    const courseSelect = main.querySelector(
+      "#DataContent_ddlCourses, select[name*='ddlCourses' i], " +
+        "select[id*='course' i], select[name*='course' i]",
+    );
+    const courseContext = normalize(
+      text(courseSelect?.selectedOptions?.[0]),
+    ).replace(/^-+\s*select course\s*-+$/, "");
+    const items = [];
+    let anchor = null;
+
+    // --- Marks / result rows ---
+    if (onMarksPage || !onContentsPage) {
+      const qualifies = (table) =>
+        [...table.rows].some((row) => {
+          const joined = [...row.cells].map(text).join(" ");
+          return (
+            row.cells.length >= 2 &&
+            /obtained|marks|score|grade|gpa/i.test(joined) &&
+            /assessment|course|quiz|assignment|midterm|final|total|title|name/i.test(
+              joined,
+            )
+          );
+        });
+      const tables = [...main.querySelectorAll("table")].filter(
+        (table) =>
+          !skipped(table) &&
+          !table.parentElement?.closest("table") &&
+          ![...table.querySelectorAll("table")].some(qualifies),
+      );
+      for (const [tableIndex, table] of tables.entries()) {
+        const header = [...table.rows].find((row) => {
+          const labels = [...row.cells].map(text);
+          const joined = labels.join(" ");
+          return (
+            row.cells.length >= 2 &&
+            /obtained|marks|score|grade|gpa/i.test(joined) &&
+            /assessment|course|quiz|assignment|midterm|final|total|title|name/i.test(
+              joined,
+            ) &&
+            !/present|absent|deadline|submission/i.test(joined)
+          );
+        });
+        if (!header) continue;
+        const labels = [...header.cells].map(text);
+        const column = (pattern) =>
+          labels.findIndex((label) => pattern.test(label));
+        const valueAt = labels
+          .map((label, index) => ({ label, index }))
+          .filter(
+            ({ label }) =>
+              /obtained|score|grade|gpa/i.test(label) ||
+              (/marks/i.test(label) &&
+                !/total|max|weightage|projected/i.test(label)),
+          )
+          .map(({ index }) => index);
+        if (!valueAt.length) continue;
+        const totalAt = column(/total|max|out\s*of|weightage/i);
+        const courseAt = column(/course|subject/i);
+        const labelAt = column(
+          /assessment|activity|quiz|assignment|title|name|description/i,
+        );
+        const nameAt = labelAt >= 0 ? labelAt : courseAt;
+        if (nameAt < 0) continue;
+        const tableContext = normalize(
+          table.id || text(table.caption) || `table-${tableIndex}`,
+        );
+        const seenLabels = new Map();
+        for (const row of [...table.rows]) {
+          if (row === header || row.cells.length < 2 || skipped(row))
+            continue;
+          if (
+            row.cells.length === 1 ||
+            (row.cells[0] && row.cells[0].colSpan > 1 && !row.cells[1])
+          )
+            continue;
+          const cellText = (index) =>
+            index >= 0 && row.cells[index] ? text(row.cells[index]) : "";
+          const label = cellText(nameAt);
+          if (!label || /^(total|grand total|projected|summary)\b/i.test(label))
+            continue;
+          const values = valueAt.map(cellText);
+          const total = cellText(totalAt);
+          if (!values.some(Boolean) && !/\d/.test(total)) continue;
+          const course = courseAt >= 0 && courseAt !== nameAt
+            ? cellText(courseAt)
+            : "";
+          const display = (course ? `${course} — ${label}` : label).slice(
+            0,
+            90,
+          );
+          const identityBase = normalize(
+            `${tableContext}|${course}|${label}|${total}`,
+          );
+          const occurrence = (seenLabels.get(identityBase) || 0) + 1;
+          seenLabels.set(identityBase, occurrence);
+          items.push({
+            kind: "mark",
+            name: display,
+            identity: `${identityBase}|${occurrence}`,
+            fingerprint: normalize(values.join("|") || "pending"),
+            row,
+            badgeCell: row.cells[valueAt[0]] || row.cells[nameAt],
+          });
+          anchor = anchor || table;
+        }
+      }
+    }
+
+    // --- Course contents / uploaded files ---
+    if (onContentsPage || !onMarksPage) {
+      const filePattern =
+        /\.(pdf|docx?|pptx?|xlsx?|zip|rar|7z|txt|csv|jpe?g|png|gif|mp4|mp3)(\?|#|$)/i;
+      const links = [...main.querySelectorAll("a[href]")].filter((link) => {
+        if (skipped(link) || link.closest("nav,header,footer")) return false;
+        const href = link.getAttribute("href") || "";
+        if (/^(javascript:|mailto:|#)/i.test(href)) return false;
+        if (/submit|upload\s*assignment/i.test(`${href} ${text(link)}`))
+          return false;
+        return (
+          /downloadfile\.aspx/i.test(href) ||
+          filePattern.test(href) ||
+          link.hasAttribute("download")
+        );
+      });
+      const seenIdentities = new Set();
+      for (const link of links) {
+        const row = link.closest("tr");
+        const table = link.closest("table");
+        let title = "";
+        let uploadDate = "";
+        if (table && row) {
+          const header = [...table.rows].find((entry) =>
+            [...entry.cells].some((cell) => /title|file|upload/i.test(text(cell))),
+          );
+          if (header) {
+            const labels = [...header.cells].map(text);
+            const titleAt = labels.findIndex((label) => /title/i.test(label));
+            const dateAt = labels.findIndex((label) =>
+              /upload\s*date|date/i.test(label),
+            );
+            if (titleAt >= 0 && row.cells[titleAt])
+              title = text(row.cells[titleAt]);
+            if (dateAt >= 0 && row.cells[dateAt])
+              uploadDate = text(row.cells[dateAt]);
+          }
+          if (!title) {
+            title =
+              [...row.cells]
+                .map(text)
+                .filter(
+                  (value) =>
+                    value &&
+                    !/^\d{1,2}[-/ ]\w{3,9}[-/ ]\d{2,4}/.test(value) &&
+                    !/^download$/i.test(value),
+                )
+                .sort((a, b) => b.length - a.length)[0] || "";
+          }
+        }
+        if (!title || /^download$/i.test(title))
+          title = text(link) || link.getAttribute("title") || "";
+        let linkId = "";
+        try {
+          const url = new URL(link.href, location.href);
+          // Keep only stable-looking identifiers; volatile session/token
+          // parameters would otherwise look like a changed file each visit.
+          const params = [...url.searchParams.entries()]
+            .filter(([name]) => /id|file|name|path|code/i.test(name))
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([name, value]) => `${name}=${value}`)
+            .join("&");
+          linkId = `${url.pathname}?${params}`;
+        } catch {
+          linkId = link.getAttribute("href") || "";
+        }
+        if (!title || /^download$/i.test(title)) {
+          title = linkId.split("/").pop() || "File";
+          try {
+            title = decodeURIComponent(title);
+          } catch {}
+        }
+        const genericTitle = /^(download|file|view|open)$/i.test(title.trim());
+        const identity = normalize(
+          genericTitle
+            ? `${courseContext}|${linkId}`
+            : `${courseContext}|${title}|${uploadDate}`,
+        );
+        if (seenIdentities.has(identity)) continue;
+        seenIdentities.add(identity);
+        items.push({
+          kind: "upload",
+          name: title.replace(/\s+/g, " ").trim().slice(0, 90),
+          identity,
+          fingerprint: normalize(linkId),
+          row: row || link,
+          badgeCell: link.closest("td,th") || link.parentElement || link,
+        });
+        anchor = anchor || table || row || link;
+      }
+    }
+
+    if (!items.length || !anchor) return;
+    items.splice(500);
+    trackerKey = key;
+    const runId = ++trackerRun;
+
+    for (const item of items) {
+      item.id = await hash(`${item.kind}|${item.identity}`);
+      item.fingerprintHash = await hash(
+        `${item.kind}|${item.identity}|${item.fingerprint}`,
+      );
+    }
+    let owner = "shared";
+    try {
+      owner =
+        (await globalThis.PortalIdentity?.ownerHash(document)) || "shared";
+    } catch {}
+    const contextHash = await hash(
+      `${onContentsPage ? "uploads" : "marks"}|${path}|${courseContext}`,
+    );
+    const storageKey = `cuiPortalPlusUpdates:v1:${owner}:${contextHash}`;
+    const extensionStorage = Boolean(globalThis.chrome?.storage?.local);
+    const storeGet = async () => {
+      if (extensionStorage)
+        return (await chrome.storage.local.get(storageKey))[storageKey];
+      try {
+        return JSON.parse(localStorage.getItem(storageKey));
+      } catch {
+        return null;
+      }
+    };
+    const storeSet = async (value) => {
+      if (extensionStorage)
+        await chrome.storage.local.set({ [storageKey]: value });
+      else localStorage.setItem(storageKey, JSON.stringify(value));
+    };
+    const storeRemove = async () => {
+      if (extensionStorage) await chrome.storage.local.remove(storageKey);
+      else localStorage.removeItem(storageKey);
+    };
+    const snapshot = () => ({
+      v: 1,
+      updatedAt: new Date().toISOString(),
+      seen: Object.fromEntries(
+        items.slice(0, 500).map((item) => [item.id, item.fingerprintHash]),
+      ),
+    });
+
+    let stored = null;
+    let storageFailed = false;
+    try {
+      stored = await storeGet();
+    } catch {
+      storageFailed = true;
+    }
+    if (
+      runId !== trackerRun ||
+      !main.isConnected ||
+      main.querySelector(".cp-updates-tracker")
+    )
+      return;
+    const firstVisit =
+      !stored || !stored.seen || typeof stored.seen !== "object";
+    if (firstVisit && !storageFailed) {
+      try {
+        await storeSet(snapshot());
+      } catch {
+        storageFailed = true;
+      }
+    }
+    const seen = firstVisit ? {} : stored.seen;
+    const changes = firstVisit
+      ? []
+      : items
+          .map((item) => ({
+            item,
+            state:
+              !(item.id in seen)
+                ? "new"
+                : seen[item.id] !== item.fingerprintHash
+                  ? "changed"
+                  : null,
+          }))
+          .filter((entry) => entry.state);
+
+    const panel = el("section", "cp-updates-tracker");
+    panel.setAttribute("aria-label", "New marks and uploads tracker");
+    panel.append(el("h3", null, "New marks & uploads"));
+    const status = el("p", "cp-ut-status");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    const list = el("ul", "cp-ut-list");
+    const actions = el("div", "cp-ut-actions");
+    const seenButton = el("button", "cp-ut-seen", "Mark all seen");
+    seenButton.type = "button";
+    const resetButton = el("button", "cp-ut-reset", "Reset tracker");
+    resetButton.type = "button";
+    actions.append(seenButton, resetButton);
+    panel.append(status, list, actions);
+
+    const describe = () => {
+      const count = (kind, state) =>
+        changes.filter(
+          (entry) => entry.item.kind === kind && entry.state === state,
+        ).length;
+      const parts = [];
+      const add = (n, label) => {
+        if (n) parts.push(`${n} ${label}${n === 1 ? "" : "s"}`);
+      };
+      add(count("upload", "new"), "new upload");
+      add(count("mark", "new"), "new mark");
+      add(count("mark", "changed"), "changed mark");
+      add(count("upload", "changed"), "changed upload");
+      return parts.join(" · ");
+    };
+    const renderStatus = (message) => {
+      status.textContent = message;
+      list.replaceChildren();
+      for (const entry of changes.slice(0, 8)) {
+        const row = el("li");
+        row.append(
+          el(
+            "span",
+            `cp-ut-badge cp-ut-${entry.state}`,
+            entry.state === "new" ? "NEW" : "CHANGED",
+          ),
+          document.createTextNode(` ${entry.item.name}`),
+        );
+        list.append(row);
+      }
+      if (changes.length > 8)
+        list.append(el("li", null, `+${changes.length - 8} more below`));
+      seenButton.disabled = !changes.length;
+    };
+    if (storageFailed)
+      renderStatus(
+        "Tracker could not read local storage, so changes cannot be compared on this visit.",
+      );
+    else if (firstVisit)
+      renderStatus(
+        "Tracking started. Current marks and files are saved as the baseline; anything new or changed will be highlighted here on your next visit.",
+      );
+    else if (changes.length)
+      renderStatus(
+        `${describe()} since your last visit. Highlights stay until you mark them seen.`,
+      );
+    else
+      renderStatus(
+        "No new marks or uploads since your last visit. Tracking is on for this page.",
+      );
+
+    const badges = [];
+    for (const entry of changes) {
+      mark(entry.item.row, `cp-ut-row-${entry.state}`);
+      const badge = el(
+        "span",
+        `cp-ut-badge cp-ut-${entry.state}`,
+        entry.state === "new" ? "NEW" : "CHANGED",
+      );
+      badges.push(own(badge, entry.item.badgeCell));
+    }
+    const clearHighlights = () => {
+      changes.length = 0;
+      for (const badge of badges) badge.remove();
+      badges.length = 0;
+      for (const row of main.querySelectorAll(
+        ".cp-ut-row-new,.cp-ut-row-changed",
+      ))
+        row.classList.remove("cp-ut-row-new", "cp-ut-row-changed");
+    };
+    const onSeen = async () => {
+      seenButton.disabled = true;
+      try {
+        await storeSet(snapshot());
+        clearHighlights();
+        renderStatus("All caught up. Current marks and files are now the baseline.");
+      } catch {
+        seenButton.disabled = false;
+        status.textContent =
+          "Could not save locally, so highlights were kept. Try again.";
+      }
+    };
+    const onReset = async () => {
+      resetButton.disabled = true;
+      try {
+        await storeRemove();
+        await storeSet(snapshot());
+        clearHighlights();
+        renderStatus("Tracker reset. Current marks and files are the new baseline.");
+      } catch {
+        status.textContent = "Could not reset the tracker locally. Try again.";
+      } finally {
+        resetButton.disabled = false;
+      }
+    };
+    seenButton.addEventListener("click", onSeen);
+    resetButton.addEventListener("click", onReset);
+    undo.push(() => {
+      seenButton.removeEventListener("click", onSeen);
+      resetButton.removeEventListener("click", onReset);
+    });
+    const anchorBox = anchor.parentElement?.classList.contains(
+      "cp-table-scroll",
+    )
+      ? anchor.parentElement
+      : anchor;
+    if (anchorBox.parentNode) own(panel, anchorBox.parentNode, anchorBox);
+    else own(panel, main, main.firstChild);
+  }
+
   function celebration(main) {
     const notice = main.querySelector(".notification.success");
     if (
@@ -1340,6 +1827,7 @@
       assignments,
       celebration,
       marksForecast,
+      updatesTracker,
       files,
       courseContents,
       timetable,

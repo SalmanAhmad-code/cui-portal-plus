@@ -1288,3 +1288,42 @@
   html[data-cui-plus] .cp-mf-credits { display: flex !important; gap: 18px !important; flex-wrap: wrap !important; margin: 0 0 14px !important; font-size: 13px !important; }
   html[data-cui-plus] .cp-mf-credits input { width: 56px !important; margin-left: 6px !important; padding: 5px 8px !important; border: 1px solid var(--cp-border) !important; border-radius: 8px !important; background: var(--cp-bg) !important; color: var(--cp-text) !important; }
 }
+
+/* New marks & uploads tracker: local change highlights. */
+@media screen {
+  html[data-cui-plus] .cp-updates-tracker {
+    background: var(--cp-surface) !important; color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border) !important; border-radius: var(--cp-radius, 14px) !important;
+    padding: 20px !important; margin: 0 0 18px !important; text-align: left;
+  }
+  html[data-cui-plus] .cp-updates-tracker h3 { margin: 0 0 6px !important; font-size: 17px !important; }
+  html[data-cui-plus] .cp-ut-status { color: var(--cp-muted) !important; font-size: 13px !important; margin: 0 0 10px !important; }
+  html[data-cui-plus] .cp-ut-list { margin: 0 0 12px !important; padding-left: 18px !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-ut-list:empty { display: none !important; }
+  html[data-cui-plus] .cp-ut-list li { margin: 4px 0 !important; }
+  html[data-cui-plus] .cp-ut-actions { display: flex !important; gap: 10px !important; flex-wrap: wrap !important; }
+  html[data-cui-plus] .cp-ut-seen,
+  html[data-cui-plus] .cp-ut-reset {
+    padding: 7px 14px !important; border-radius: 999px !important;
+    border: 1px solid var(--cp-border) !important; cursor: pointer !important;
+    background: var(--cp-bg) !important; color: var(--cp-text) !important;
+    font: 600 12.5px/1.4 var(--cp-font) !important;
+  }
+  html[data-cui-plus] .cp-ut-seen:not(:disabled) {
+    background: var(--cp-accent, #4f46e5) !important; color: #fff !important;
+    border-color: transparent !important;
+  }
+  html[data-cui-plus] .cp-ut-seen:disabled,
+  html[data-cui-plus] .cp-ut-reset:disabled { opacity: .55 !important; cursor: default !important; }
+  html[data-cui-plus] .cp-ut-badge {
+    display: inline-block; padding: 2px 8px; margin-left: 6px; border-radius: 999px;
+    font: 700 10.5px/1.5 var(--cp-font); white-space: nowrap; vertical-align: middle;
+  }
+  html[data-cui-plus] .cp-ut-list .cp-ut-badge { margin-left: 0; }
+  html[data-cui-plus] .cp-ut-new { background: color-mix(in srgb, #22c55e 18%, transparent); color: #15803d; }
+  html[data-cui-plus="dark"] .cp-ut-new { color: #4ade80; }
+  html[data-cui-plus] .cp-ut-changed { background: color-mix(in srgb, #f59e0b 20%, transparent); color: #b45309; }
+  html[data-cui-plus="dark"] .cp-ut-changed { color: #fbbf24; }
+  html[data-cui-plus] tr.cp-ut-row-new > td { background: color-mix(in srgb, #22c55e 10%, transparent) !important; }
+  html[data-cui-plus] tr.cp-ut-row-changed > td { background: color-mix(in srgb, #f59e0b 12%, transparent) !important; }
+}

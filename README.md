@@ -1,4 +1,4 @@
-# CUI Portal+ · v0.5.8.5
+# CUI Portal+ · v0.5.8.6
 
 A complete visual makeover for the COMSATS Abbottabad student portal at https://sis.cuiatd.edu.pk/ . This version follows the public ComsatsHub design direction: soft lavender surfaces, royal blue actions, Space Grotesk headings, IBM Plex Sans body text, clean white cards, and generous spacing.
 
@@ -19,6 +19,7 @@ Keep the extracted folder; Chrome loads the extension files from it. No build st
 
 ## What's new
 
+- New marks & uploads tracker (contributed by Qasim Shabir): on marks/result and course-contents pages, the first visit quietly saves a local baseline. On later visits, new or changed marks and newly uploaded course files are highlighted with NEW/CHANGED badges and summarized in a panel, and the highlights stay until you click **Mark all seen** (a **Reset tracker** button starts a fresh baseline). Only hashed item identities and fingerprints are stored locally, scoped per student; actual mark values and file names are never saved and nothing is sent anywhere.
 - Appearance studio accordion (Quick start, Look & feel, Identity, Components, Colors, Danger zone); live preview removed; ready-made color palettes.
 - Course contents multi-select and bulk ZIP download (files by Title; archive by selected course).
 - Cleaner login (marketing copy removed).
@@ -38,9 +39,9 @@ Verification pages are excluded by known titles/selectors. CAPTCHA and reCAPTCHA
 
 The only API permission is `storage`. Static content scripts match only `https://sis.cuiatd.edu.pk/*`, including matching same-origin frames. Bundled font resources are exposed only to this site. Chrome may describe site access as reading and changing the site because visual DOM work requires a content script.
 
-The extension stores normalized appearance preferences in `chrome.storage.local`. It does not read input values, passwords, cookies, tokens, or academic records. It includes no analytics, remote scripts, backend, telemetry, or remote API calls. The one network action is user-initiated: when you select course files and choose bulk download, the extension fetches those selected files from the portal itself (with your existing session) to build the ZIP on your device. Nothing is sent anywhere else. Existing portal links and forms continue to make their normal requests directly to their original destinations.
+The extension stores normalized appearance preferences in `chrome.storage.local`. The new marks & uploads tracker also stores, in `chrome.storage.local`, hashed identities and hashed fingerprints of the mark rows and course files visible on those pages, scoped by the hashed enrollment below, so it can highlight what changed since the last visit; actual mark values and file names are not stored. It does not read input values, passwords, cookies, or tokens. It includes no analytics, remote scripts, backend, telemetry, or remote API calls. The one network action is user-initiated: when you select course files and choose bulk download, the extension fetches those selected files from the portal itself (with your existing session) to build the ZIP on your device. Nothing is sent anywhere else. Existing portal links and forms continue to make their normal requests directly to their original destinations.
 
-Only static branding text is inspected to recognize the old login heading. Structural DOM selectors identify the existing controls. Student details are not copied into new components. The one exception is account binding for the custom profile picture: the signed-in enrollment is hashed locally (salted SHA-256) and only that hash is saved, as metadata on the picture, so one student's picture is never shown to another student who signs in on the same browser. The enrollment number itself is never stored. The profile disclosure wraps the original details element.
+Only static branding text is inspected to recognize the old login heading. Structural DOM selectors identify the existing controls. Student details are not copied into new components, apart from the tracker panel naming the new/changed items already visible on the page. The one stored exception is account binding for the custom profile picture: the signed-in enrollment is hashed locally (salted SHA-256) and only that hash is saved, as metadata on the picture, so one student's picture is never shown to another student who signs in on the same browser. The enrollment number itself is never stored. The profile disclosure wraps the original details element.
 
 ## Validation and practical limits
 
