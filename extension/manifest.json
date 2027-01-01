@@ -31,7 +31,13 @@
       ],
       "run_at": "document_start",
       "all_frames": true,
-      "world": "MAIN"
+      "world": "MAIN",
+      "exclude_matches": [
+        "https://sis.cuiatd.edu.pk/*/FeeChallanNew.aspx*",
+        "https://sis.cuiatd.edu.pk/*/EntryCouponWithQR.aspx*",
+        "https://sis.cuiatd.edu.pk/FeeChallanNew.aspx*",
+        "https://sis.cuiatd.edu.pk/EntryCouponWithQR.aspx*"
+      ]
     },
     {
       "matches": [
@@ -59,7 +65,13 @@
         "pages.css"
       ],
       "run_at": "document_start",
-      "all_frames": true
+      "all_frames": true,
+      "exclude_matches": [
+        "https://sis.cuiatd.edu.pk/*/FeeChallanNew.aspx*",
+        "https://sis.cuiatd.edu.pk/*/EntryCouponWithQR.aspx*",
+        "https://sis.cuiatd.edu.pk/FeeChallanNew.aspx*",
+        "https://sis.cuiatd.edu.pk/EntryCouponWithQR.aspx*"
+      ]
     }
   ],
   "content_security_policy": {
