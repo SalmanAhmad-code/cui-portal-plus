@@ -1235,7 +1235,7 @@
       <div class="cp-mf-credits">
         <label>Theory credits <input type="number" min="0" max="6" step="1" value="${defaultTheoryCredits}" data-cp-theory-credits></label>
         <label>Lab credits <input type="number" min="0" max="6" step="1" value="${defaultLabCredits}" data-cp-lab-credits></label>
-        <label>Expected remaining finals marks <input type="number" min="0" max="50" step="0.5" data-cp-expected-final></label>
+        <label>Expected final paper marks / 50 <input type="number" min="0" max="50" step="0.5" data-cp-expected-final></label>
       </div>
       <p class="cp-mf-note">COMSATS grades: A 85+ (4.00) · A- 80-84 (3.66) · B+ 75-79 (3.33) · B 71-74 (3.00) · B- 68-70 (2.66) · C+ 64-67 (2.33) · C 61-63 (2.00) · C- 58-60 (1.66) · D+ 54-57 (1.30) · D 50-53 (1.00, minimum pass) · F below 50 (0.00). Percentage rounds to the nearest whole number, .5 up — so 49.5 total rounds to 50 and passes with D.</p>
       <div class="cp-mf-body"></div>`;
@@ -1257,11 +1257,14 @@
       // Marks still to come: a side whose final is already listed has none.
       const remaining = ((theoryFinal === null && hasTheory ? 50 : 0) * tc +
         (labFinal === null && hasLab ? 50 : 0) * lc) / total;
+      // The student thinks in final-paper marks out of 50; convert that
+      // percentage to the credit-weighted remaining marks.
       const expectedInput = panel.querySelector("[data-cp-expected-final]");
       if (expectedInput.value === "")
-        expectedInput.value = ((pct / 100) * remaining).toFixed(1);
-      const expectedFinal = Math.min(remaining, Math.max(0,
+        expectedInput.value = ((pct / 100) * 50).toFixed(1);
+      const expectedPaper = Math.min(50, Math.max(0,
         parseFloat(expectedInput.value) || 0));
+      const expectedFinal = (expectedPaper / 50) * remaining;
       const forecast = internal + expectedFinal;
       const [g, , , gp] = gradeFor(forecast);
       // Pass helper: D is the minimum passing grade (50-53, 1.00). With
@@ -1294,7 +1297,7 @@
         ${hasLab ? `· Lab ${(labInternal || 0).toFixed(2)}/50 internal${labFinal !== null ? ` + ${labFinal.toFixed(2)}/50 final lab` : ""}` : ""}
         · Remaining: ${remaining.toFixed(1)} marks</p>
         <p class="cp-mf-pass ${passCls}">${passState}</p>
-        <p class="cp-mf-forecast">Expected total with ${expectedFinal.toFixed(1)} / ${remaining.toFixed(1)} in remaining finals: <b>${forecast.toFixed(1)} / 100 · ${g} (${gp.toFixed(2)})</b></p>
+        <p class="cp-mf-forecast">Expected total with ${expectedPaper.toFixed(1)} / 50 in the final paper: <b>${forecast.toFixed(1)} / 100 · ${g} (${gp.toFixed(2)})</b></p>
         <p class="cp-mf-note">${nextState}</p>
         <table class="cp-mf-targets">${rows}</table>`;
     };
