@@ -1380,4 +1380,13 @@
   html[data-cui-plus] .cp-cgpa-results { width: 100% !important; border-collapse: collapse !important; font-size: 13px !important; }
   html[data-cui-plus] .cp-cgpa-results td { padding: 7px 8px !important; border-top: 1px solid var(--cp-border) !important; }
   html[data-cui-plus] .cp-cgpa-value { font-weight: 700 !important; text-align: right !important; }
+  html[data-cui-plus] .cp-cgpa-subjects { display: flex !important; flex-direction: column !important; gap: 8px !important; margin: 0 0 10px !important; }
+  html[data-cui-plus] .cp-cgpa-subject { display: grid !important; grid-template-columns: 1fr 64px 112px !important; gap: 8px !important; align-items: center !important; }
+  html[data-cui-plus] .cp-cgpa-subject input, html[data-cui-plus] .cp-cgpa-subject select { min-width: 0 !important; padding: 7px 9px !important; border: 1px solid var(--cp-border) !important; border-radius: 9px !important; background: var(--cp-bg) !important; color: var(--cp-text) !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-cgpa-add { border: 1px solid var(--cp-border) !important; border-radius: 999px !important; background: transparent !important; color: var(--cp-text) !important; padding: 5px 12px !important; font-size: 12px !important; cursor: pointer !important; margin: 0 0 14px !important; }
+  html[data-cui-plus] .cp-cgpa-cards { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)) !important; gap: 10px !important; margin: 0 0 10px !important; }
+  html[data-cui-plus] .cp-cgpa-card { border: 1px solid var(--cp-border) !important; border-radius: 12px !important; padding: 12px !important; display: flex !important; flex-direction: column !important; gap: 4px !important; }
+  html[data-cui-plus] .cp-cgpa-card span { color: var(--cp-muted) !important; font-size: 11px !important; text-transform: uppercase !important; letter-spacing: .04em !important; }
+  html[data-cui-plus] .cp-cgpa-card b { font-size: 22px !important; line-height: 1.1 !important; }
+  @media (max-width: 560px) { html[data-cui-plus] .cp-cgpa-subject { grid-template-columns: 1fr 54px 96px !important; } }
 }

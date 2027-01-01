@@ -1488,11 +1488,16 @@
   async function updatesTracker(main) {
     if (main.querySelector(".cp-updates-tracker")) return;
     const path = location.pathname.toLowerCase();
+    // Result Card / transcript pages keep only the CGPA predictor; the
+    // marks & uploads tracker belongs on marks summary / contents pages.
+    if (/resultcard|result-card|transcript/.test(path) ||
+        /\bresult card\b/i.test(text(main.querySelector("h1, h2, .page-title, .cp-page-title"))))
+      return;
     const onContentsPage =
       /courseportalcontentssummary\.aspx$/.test(path) ||
       /content|download|material/.test(path);
     const onMarksPage =
-      /qamarks|quizassignmentmarks|assignmentmarks|marks|result|grade/.test(
+      /qamarks|quizassignmentmarks|assignmentmarks|marks|grade/.test(
         path,
       ) || Boolean(main.querySelector('[id$="_lblProjectedMarks"]'));
     if (!onContentsPage && !onMarksPage) {
@@ -1972,8 +1977,15 @@
       );
     const findCol = (headers, patterns) =>
       headers.findIndex((header) => patterns.some((pattern) => pattern.test(header)));
-    // Completed semesters: rows with a semester label, a GPA (not CGPA) and
-    // credit hours. Weighted CGPA = sum(GPA x credits) / sum(credits).
+    const creditValue = (value) => {
+      const raw = String(value || "");
+      const split = raw.match(/(\d+(?:\.\d+)?)\s*\+\s*(\d+(?:\.\d+)?)/);
+      if (split) return parseFloat(split[1]) + parseFloat(split[2]);
+      const parsed = parseFloat(raw);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+
+    // Completed semesters: weighted CGPA from semester GPA rows when shown.
     let points = 0, completedCredits = 0, semesters = 0, anchorTable = null;
     for (const table of tables) {
       const headers = headerCells(table);
@@ -1990,34 +2002,65 @@
         const label = semCol >= 0 && cells[semCol] ? text(cells[semCol]) : "";
         if (/current|in progress|ongoing/i.test(label)) continue;
         const gpa = parseFloat(text(cells[gpaCol]));
-        const credits = parseFloat(text(cells[creditCol]));
+        const credits = creditValue(text(cells[creditCol]));
         if (!(gpa >= 0 && gpa <= 4) || !(credits > 0 && credits <= 40)) continue;
         points += gpa * credits;
         completedCredits += credits;
         semesters++;
       }
     }
+
+    // Current-semester subjects from the result card table, when present.
+    const GRADE_POINTS = [
+      ["A", 4.0], ["A-", 3.66], ["B+", 3.33], ["B", 3.0], ["B-", 2.66],
+      ["C+", 2.33], ["C", 2.0], ["C-", 1.66], ["D+", 1.3], ["D", 1.0], ["F", 0],
+    ];
+    let subjects = [];
+    for (const table of tables) {
+      const headers = headerCells(table);
+      const nameCol = findCol(headers, [/course.*(title|name)/, /subject/, /^course$/, /title/]);
+      const creditCol = findCol(headers, [/credit/, /^ch$/, /cr\.? ?hrs?/]);
+      const gradeCol = findCol(headers, [/grade point/, /^gp$/, /^grade$/]);
+      if (nameCol < 0 || creditCol < 0) continue;
+      const rows = [];
+      for (const row of table.querySelectorAll("tbody tr, tr")) {
+        const cells = [...row.querySelectorAll("td")];
+        if (cells.length <= Math.max(nameCol, creditCol)) continue;
+        const name = text(cells[nameCol]).replace(/\s+/g, " ").trim();
+        const credits = creditValue(text(cells[creditCol]));
+        if (!name || /^(total|course|subject)\b/i.test(name)) continue;
+        if (!(credits > 0 && credits <= 6)) continue;
+        let grade = "";
+        if (gradeCol >= 0 && cells[gradeCol]) {
+          const shown = text(cells[gradeCol]).trim().toUpperCase();
+          const byLetter = GRADE_POINTS.find(([letter]) => letter === shown);
+          const byPoint = GRADE_POINTS.find(([, gp]) => Math.abs(gp - parseFloat(shown)) < 0.005);
+          grade = (byLetter || byPoint)?.[0] || "";
+        }
+        rows.push({ name, credits, grade });
+      }
+      // Prefer the table with the most plausible subject rows.
+      if (rows.length > subjects.length) {
+        subjects = rows;
+        if (!anchorTable) anchorTable = table;
+      }
+    }
+
     const cgpaMatch = text(main).match(/\bCGPA\s*[:\-]?\s*([0-4](?:\.\d{1,2})?)\b/i);
     const relevant =
-      anchorTable ||
+      anchorTable || subjects.length ||
       /result|transcript|grade|cgpa/.test(path) ||
       (cgpaMatch && /semester|gpa/.test(text(main).toLowerCase()));
     if (!relevant) return;
     const parsedCgpa = completedCredits ? points / completedCredits : null;
     const shownCgpa = cgpaMatch ? parseFloat(cgpaMatch[1]) : null;
-    // Expected current-semester GPA: prefill from the course GPA forecast
-    // panel when it is on the page; the student can edit it either way.
     const forecastText = main.querySelector(".cp-mf-forecast b")?.textContent || "";
     const forecastMatch = forecastText.match(/\(([0-4](?:\.\d{1,2})?)\)/);
+
     const panel = el("section", "cp-cgpa-predictor");
     const title = el("h3", "", "CGPA predictor");
-    const note = el(
-      "p",
-      "cp-cgpa-note",
-      semesters
-        ? `Current CGPA calculated from ${semesters} completed semester(s) on this page: sum(GPA x credit hours) / sum(credit hours). Enter your expected current-semester GPA to see the predicted CGPA after this semester's result. Nothing is saved or sent anywhere.`
-        : "Enter your current CGPA, completed credit hours and expected current-semester GPA to see the predicted CGPA after this semester's result. Nothing is saved or sent anywhere.",
-    );
+    const note = el("p", "cp-cgpa-note",
+      "Select the expected grade for each current-semester subject.");
     const grid = el("div", "cp-cgpa-grid");
     const field = (label, value, step, max) => {
       const wrap = el("label", "cp-cgpa-field", label);
@@ -2031,70 +2074,107 @@
       grid.append(wrap);
       return input;
     };
-    const prevInput = field(
-      "Current CGPA (completed semesters)",
-      parsedCgpa !== null ? parsedCgpa.toFixed(2) : shownCgpa,
-      "0.01",
-      4,
-    );
-    const completedInput = field(
-      "Completed credit hours",
-      completedCredits || null,
-      "1",
-    );
-    const expectedInput = field(
-      forecastMatch
-        ? "Expected current-semester GPA (from course forecast, editable)"
-        : "Expected current-semester GPA",
-      forecastMatch ? forecastMatch[1] : null,
-      "0.01",
-      4,
-    );
-    const currentInput = field("Current-semester credit hours", null, "1");
+    const prevInput = field("Current CGPA",
+      parsedCgpa !== null ? parsedCgpa.toFixed(2) : shownCgpa, "0.01", 4);
+    const completedInput = field("Completed credits", completedCredits || null, "1");
     const targetInput = field("Target CGPA (optional)", null, "0.01", 4);
+
+    const subjectBox = el("div", "cp-cgpa-subjects");
+    const addSubjectRow = (subject = {}) => {
+      const row = el("div", "cp-cgpa-subject");
+      const name = document.createElement("input");
+      name.type = "text";
+      name.className = "cp-cgpa-subject-name";
+      name.placeholder = "Subject";
+      name.value = subject.name || "";
+      name.readOnly = Boolean(subject.name);
+      const credits = document.createElement("input");
+      credits.type = "number";
+      credits.className = "cp-cgpa-subject-credits";
+      credits.min = "0.5";
+      credits.max = "6";
+      credits.step = "0.5";
+      credits.value = subject.credits || 3;
+      credits.title = "Credit hours";
+      const select = document.createElement("select");
+      select.className = "cp-cgpa-subject-grade";
+      select.setAttribute("aria-label", `Expected grade for ${subject.name || "subject"}`);
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Grade";
+      select.append(placeholder);
+      for (const [letter, gp] of GRADE_POINTS) {
+        const option = document.createElement("option");
+        option.value = String(gp);
+        option.textContent = `${letter} · ${gp.toFixed(2)}`;
+        if (letter === subject.grade) option.selected = true;
+        select.append(option);
+      }
+      row.append(name, credits, select);
+      subjectBox.append(row);
+      return row;
+    };
+    if (subjects.length) subjects.forEach(addSubjectRow);
+    else for (let i = 0; i < 5; i++) addSubjectRow();
+    const addButton = el("button", "cp-cgpa-add", "+ Add subject");
+    addButton.type = "button";
+    addButton.addEventListener("click", () => { addSubjectRow(); render(); });
+
     const body = el("div", "cp-cgpa-body");
-    panel.append(title, note, grid, body);
+    panel.append(title, note, grid, subjectBox, addButton, body);
     const num = (input) => {
       const value = parseFloat(input.value);
       return Number.isFinite(value) ? value : null;
     };
     const render = () => {
-      const prev = num(prevInput), done = num(completedInput);
-      const expected = num(expectedInput), current = num(currentInput);
-      const target = num(targetInput);
+      const prev = num(prevInput), done = num(completedInput), target = num(targetInput);
       const validGpa = (value) => value !== null && value >= 0 && value <= 4;
-      if (!validGpa(prev) || !(done > 0) || !validGpa(expected) || !(current > 0)) {
-        body.replaceChildren(
-          el("p", "cp-cgpa-hint", "Fill current CGPA (0-4), completed credit hours, expected GPA (0-4) and current-semester credit hours to see the prediction."),
-        );
+      let semPoints = 0, semCredits = 0, selected = 0, totalRows = 0;
+      for (const row of subjectBox.querySelectorAll(".cp-cgpa-subject")) {
+        const name = row.querySelector(".cp-cgpa-subject-name").value.trim();
+        const credits = parseFloat(row.querySelector(".cp-cgpa-subject-credits").value);
+        const gp = parseFloat(row.querySelector(".cp-cgpa-subject-grade").value);
+        if (!name && !Number.isFinite(gp)) continue;
+        totalRows++;
+        if (!(credits > 0) || !(gp >= 0 && gp <= 4)) continue;
+        semPoints += gp * credits;
+        semCredits += credits;
+        selected++;
+      }
+      if (!validGpa(prev) || !(done > 0) || !selected || selected < totalRows) {
+        body.replaceChildren(el("p", "cp-cgpa-hint",
+          forecastMatch
+            ? `Select a grade for every subject. Course forecast currently suggests ${forecastMatch[1]} for one subject.`
+            : "Select a grade for every subject to see semester GPA and predicted CGPA."));
         return;
       }
-      const totalCredits = done + current;
-      const predicted = (prev * done + expected * current) / totalCredits;
+      const semesterGpa = semPoints / semCredits;
+      const totalCredits = done + semCredits;
+      const predicted = (prev * done + semesterGpa * semCredits) / totalCredits;
       const change = predicted - prev;
-      const rows = [
+      const cards = el("div", "cp-cgpa-cards");
+      for (const [label, value] of [
         ["Current CGPA", prev.toFixed(2)],
-        ["Expected current-semester GPA", expected.toFixed(2)],
-        ["Predicted CGPA after this semester", predicted.toFixed(2)],
+        ["Semester GPA", semesterGpa.toFixed(2)],
+        ["Predicted CGPA", predicted.toFixed(2)],
         ["Change", `${change >= 0 ? "+" : ""}${change.toFixed(2)}`],
-        ["Credit hours (completed + current = total)", `${done} + ${current} = ${totalCredits}`],
-      ];
+      ]) {
+        const card = el("div", "cp-cgpa-card");
+        card.append(el("span", "", label), el("b", "", value));
+        cards.append(card);
+      }
+      const children = [cards, el("p", "cp-cgpa-hint",
+        `Credits: ${done} completed + ${semCredits} current = ${totalCredits}`)];
       if (target !== null && validGpa(target)) {
-        const needed = (target * totalCredits - prev * done) / current;
-        rows.push([
-          `GPA needed this semester for ${target.toFixed(2)} CGPA`,
-          needed <= 0 ? "Already secured" : needed > 4 ? `${needed.toFixed(2)} (not possible this semester)` : needed.toFixed(2),
-        ]);
+        const needed = (target * totalCredits - prev * done) / semCredits;
+        children.push(el("p", "cp-cgpa-hint",
+          `For ${target.toFixed(2)} CGPA, semester GPA needed: ${
+            needed <= 0 ? "already secured" : needed > 4 ? `${needed.toFixed(2)} (not possible)` : needed.toFixed(2)}`));
       }
-      const table = el("table", "cp-cgpa-results");
-      for (const [label, value] of rows) {
-        const row = document.createElement("tr");
-        row.append(el("td", "", label), el("td", "cp-cgpa-value", value));
-        table.append(row);
-      }
-      body.replaceChildren(table);
+      body.replaceChildren(...children);
     };
     panel.addEventListener("input", render);
+    panel.addEventListener("change", render);
     render();
     if (anchorTable) {
       const anchor = anchorTable.parentElement?.classList.contains("cp-table-scroll")

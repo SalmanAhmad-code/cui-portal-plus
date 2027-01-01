@@ -1,4 +1,4 @@
-# CUI Portal+ · v0.5.8.6
+# CUI Portal+ · v0.5.8.7
 
 A complete visual makeover for the COMSATS Abbottabad student portal at https://sis.cuiatd.edu.pk/ . This version follows the public ComsatsHub design direction: soft lavender surfaces, royal blue actions, Space Grotesk headings, IBM Plex Sans body text, clean white cards, and generous spacing.
 
@@ -21,7 +21,7 @@ Keep the extracted folder; Chrome loads the extension files from it. No build st
 
 - Attendance planner (contributed by Qasim Shabir): on the attendance page, a per-course panel shows current percentage against the 75% target, how many classes in a row are needed to reach 75% when below it, and how many classes can be missed while staying at or above 75%. Calculated locally from the visible table; nothing is saved or submitted.
 - New marks & uploads tracker (contributed by Qasim Shabir): on marks/result and course-contents pages, the first visit quietly saves a local baseline. On later visits, new or changed marks and newly uploaded course files are highlighted with NEW/CHANGED badges and summarized in a panel, and the highlights stay until you click **Mark all seen** (a **Reset tracker** button starts a fresh baseline). Only hashed item identities and fingerprints are stored locally, scoped per student; actual mark values and file names are never saved and nothing is sent anywhere.
-- CGPA predictor on result/transcript pages (by Qasim Shabir): calculates current CGPA from completed semesters' GPA and credit hours when shown, then predicts the updated CGPA from your expected current-semester GPA, with change, credit-hour totals and an optional target-CGPA check. Manual entry fallback; nothing is saved or sent.
+- CGPA predictor on result/transcript pages (by Qasim Shabir): calculates current CGPA from completed semesters' GPA and credit hours when shown, then lets you pick an expected grade for each current-semester subject on the result card to see semester GPA and predicted CGPA, with change, credit-hour totals and an optional target-CGPA check. Manual entry fallback; nothing is saved or sent.
 - Clean grade forecast with correct COMSATS component logic (by Qasim Shabir): theory Quiz 15% + Assignment 10% + Mid 25% + Final 50%, lab assignments 25% + lab mid 25% + final lab 50%, combined by credit hours (3+1 = 75/25, 2+1 = 2/3 + 1/3). Compact cards show secured %, each component, expected final theory/lab marks dropdowns (/50), expected total/grade/grade points, and pass/target needs split separately for final theory and final lab instead of one combined number. Exact grade bands stay in code (D 50-53/1.00 minimum pass, .5 rounds up); no long criteria text in the UI.
 - Appearance studio accordion (Quick start, Look & feel, Identity, Components, Colors, Danger zone); live preview removed; ready-made color palettes.
 - Course contents multi-select and bulk ZIP download (files by Title; archive by selected course).
