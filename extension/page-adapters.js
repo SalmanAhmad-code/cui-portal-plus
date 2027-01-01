@@ -1965,31 +1965,27 @@
     // Parse "Result Semester: X" sections: heading, course table
     // (Course No | Course Title | Credit | Marks | LG | GP), CGPA line.
     const semesters = [];
-    for (const cell of main.querySelectorAll("td, th")) {
-      const m = text(cell).match(/^Result Semester:\s*(.+)$/i);
-      if (!m) continue;
-      const headingTable = cell.closest("table");
-      let node = headingTable?.parentElement?.tagName === "SPAN"
-        ? headingTable.parentElement : headingTable;
+    const allTables = [...main.querySelectorAll("table")];
+    const headingOf = (table) => {
+      const m = text(table).match(/^Result Semester:\s*(.+)$/i);
+      return m ? m[1].trim() : null;
+    };
+    for (let i = 0; i < allTables.length; i++) {
+      const name = headingOf(allTables[i]);
+      if (!name) continue;
       let courses = [], cgpa = null;
-      for (let hop = 0; node && hop < 8; hop++) {
-        node = node.nextElementSibling;
-        if (!node) break;
-        if (/Result Semester:/i.test(text(node)) && node.querySelector("td")) break;
-        for (const table of node.matches("table") ? [node] : node.querySelectorAll("table")) {
-          for (const row of table.querySelectorAll("tr")) {
-            const cells = [...row.querySelectorAll("td")].map(text);
-            if (cells.length >= 6 && /^[A-Z]{2,4}\d/i.test(cells[0])) {
-              courses.push({ title: cells[1], credit: parseFloat(cells[2]),
-                gp: parseFloat(cells[5]) });
-            }
-          }
-          const cm = text(table).match(/\bCGPA\s*:\s*([0-4](?:\.\d{1,2})?)/i);
-          if (cm) cgpa = parseFloat(cm[1]);
+      for (let j = i + 1; j < allTables.length; j++) {
+        if (headingOf(allTables[j])) break;
+        for (const row of allTables[j].querySelectorAll("tr")) {
+          const cells = [...row.querySelectorAll("td")].map(text);
+          if (cells.length >= 6 && /^[A-Z]{2,4}\d/i.test(cells[0]))
+            courses.push({ title: cells[1], credit: parseFloat(cells[2]),
+              gp: parseFloat(cells[5]) });
         }
-        if (cgpa !== null && courses.length) break;
+        const cm = text(allTables[j]).match(/\bCGPA\s*:\s*([0-4](?:\.\d{1,2})?)/i);
+        if (cm) { cgpa = parseFloat(cm[1]); break; }
       }
-      semesters.push({ name: m[1].trim(), courses, cgpa, heading: headingTable });
+      semesters.push({ name, courses, cgpa, heading: allTables[i] });
     }
     const relevant = semesters.length ||
       /result|transcript|grade|cgpa/.test(location.pathname.toLowerCase());
@@ -2098,8 +2094,9 @@
     render();
     // Box goes before the first "Result Semester" section.
     const firstHeading = semesters[0]?.heading;
-    const anchor = firstHeading?.parentElement?.tagName === "SPAN"
-      ? firstHeading.parentElement : firstHeading;
+    const anchor = firstHeading?.closest(".cp-table-scroll") ||
+      (firstHeading?.parentElement?.tagName === "SPAN"
+        ? firstHeading.parentElement : firstHeading);
     if (anchor?.parentNode) own(panel, anchor.parentNode, anchor);
     else { main.prepend(panel); undo.push(() => panel.remove()); }
   }
