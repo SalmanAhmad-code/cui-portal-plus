@@ -1288,3 +1288,21 @@
   html[data-cui-plus] .cp-mf-credits { display: flex !important; gap: 18px !important; flex-wrap: wrap !important; margin: 0 0 14px !important; font-size: 13px !important; }
   html[data-cui-plus] .cp-mf-credits input { width: 56px !important; margin-left: 6px !important; padding: 5px 8px !important; border: 1px solid var(--cp-border) !important; border-radius: 8px !important; background: var(--cp-bg) !important; color: var(--cp-text) !important; }
 }
+
+/* CGPA predictor panel (result/transcript pages). */
+@media screen {
+  html[data-cui-plus] .cp-cgpa-predictor {
+    background: var(--cp-surface) !important; color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border) !important; border-radius: var(--cp-radius, 14px) !important;
+    padding: 20px !important; margin: 0 0 18px !important;
+  }
+  html[data-cui-plus] .cp-cgpa-predictor h3 { margin: 0 0 6px !important; font-size: 17px !important; }
+  html[data-cui-plus] .cp-cgpa-note { color: var(--cp-muted) !important; font-size: 12px !important; margin: 0 0 16px !important; }
+  html[data-cui-plus] .cp-cgpa-grid { display: flex !important; gap: 18px !important; flex-wrap: wrap !important; margin: 0 0 14px !important; }
+  html[data-cui-plus] .cp-cgpa-field { display: flex !important; flex-direction: column !important; gap: 6px !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-cgpa-field input { width: 110px !important; padding: 5px 8px !important; border: 1px solid var(--cp-border) !important; border-radius: 8px !important; background: var(--cp-bg) !important; color: var(--cp-text) !important; }
+  html[data-cui-plus] .cp-cgpa-hint { color: var(--cp-muted) !important; font-size: 13px !important; margin: 0 !important; }
+  html[data-cui-plus] .cp-cgpa-results { width: 100% !important; border-collapse: collapse !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-cgpa-results td { padding: 7px 8px !important; border-top: 1px solid var(--cp-border) !important; }
+  html[data-cui-plus] .cp-cgpa-value { font-weight: 700 !important; text-align: right !important; }
+}

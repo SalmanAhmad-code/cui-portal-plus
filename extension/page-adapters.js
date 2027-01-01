@@ -1253,6 +1253,154 @@
     undo.push(() => panel.remove());
   }
 
+
+  function cgpaPredictor(main) {
+    if (main.querySelector(".cp-cgpa-predictor")) return;
+    const path = location.pathname.toLowerCase();
+    const tables = [...main.querySelectorAll("table")].filter(
+      (table) => !table.closest(".cp-ecard, .cp-profile, .cp-customizer, .cp-marks-forecast"),
+    );
+    const headerCells = (table) =>
+      [...table.querySelectorAll("thead th, tr:first-child th, tr:first-child td")].map((cell) =>
+        text(cell).toLowerCase(),
+      );
+    const findCol = (headers, patterns) =>
+      headers.findIndex((header) => patterns.some((pattern) => pattern.test(header)));
+    // Completed semesters: rows with a semester label, a GPA (not CGPA) and
+    // credit hours. Weighted CGPA = sum(GPA x credits) / sum(credits).
+    let points = 0, completedCredits = 0, semesters = 0, anchorTable = null;
+    for (const table of tables) {
+      const headers = headerCells(table);
+      const gpaCol = findCol(headers, [/^gpa$/, /semester gpa/, /\bgpa\b/]);
+      const creditCol = findCol(headers, [/credit/, /^ch$/, /cr\.? ?hrs?/]);
+      const semCol = findCol(headers, [/semester/, /^sem$/]);
+      if (gpaCol < 0 || headers[gpaCol].includes("cgpa")) continue;
+      if (!anchorTable && (semCol >= 0 || /result|transcript|grade|cgpa|semester/.test(path)))
+        anchorTable = table;
+      if (creditCol < 0) continue;
+      for (const row of table.querySelectorAll("tbody tr, tr")) {
+        const cells = [...row.querySelectorAll("td")];
+        if (cells.length <= Math.max(gpaCol, creditCol)) continue;
+        const label = semCol >= 0 && cells[semCol] ? text(cells[semCol]) : "";
+        if (/current|in progress|ongoing/i.test(label)) continue;
+        const gpa = parseFloat(text(cells[gpaCol]));
+        const credits = parseFloat(text(cells[creditCol]));
+        if (!(gpa >= 0 && gpa <= 4) || !(credits > 0 && credits <= 40)) continue;
+        points += gpa * credits;
+        completedCredits += credits;
+        semesters++;
+      }
+    }
+    const cgpaMatch = text(main).match(/\bCGPA\s*[:\-]?\s*([0-4](?:\.\d{1,2})?)\b/i);
+    const relevant =
+      anchorTable ||
+      /result|transcript|grade|cgpa/.test(path) ||
+      (cgpaMatch && /semester|gpa/.test(text(main).toLowerCase()));
+    if (!relevant) return;
+    const parsedCgpa = completedCredits ? points / completedCredits : null;
+    const shownCgpa = cgpaMatch ? parseFloat(cgpaMatch[1]) : null;
+    // Expected current-semester GPA: prefill from the course GPA forecast
+    // panel when it is on the page; the student can edit it either way.
+    const forecastText = main.querySelector(".cp-mf-forecast b")?.textContent || "";
+    const forecastMatch = forecastText.match(/\(([0-4](?:\.\d{1,2})?)\)/);
+    const panel = el("section", "cp-cgpa-predictor");
+    const title = el("h3", "", "CGPA predictor");
+    const note = el(
+      "p",
+      "cp-cgpa-note",
+      semesters
+        ? `Current CGPA calculated from ${semesters} completed semester(s) on this page: sum(GPA x credit hours) / sum(credit hours). Enter your expected current-semester GPA to see the predicted CGPA after this semester's result. Nothing is saved or sent anywhere.`
+        : "Enter your current CGPA, completed credit hours and expected current-semester GPA to see the predicted CGPA after this semester's result. Nothing is saved or sent anywhere.",
+    );
+    const grid = el("div", "cp-cgpa-grid");
+    const field = (label, value, step, max) => {
+      const wrap = el("label", "cp-cgpa-field", label);
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = "0";
+      if (max) input.max = String(max);
+      input.step = step;
+      if (value !== null && value !== undefined) input.value = value;
+      wrap.append(input);
+      grid.append(wrap);
+      return input;
+    };
+    const prevInput = field(
+      "Current CGPA (completed semesters)",
+      parsedCgpa !== null ? parsedCgpa.toFixed(2) : shownCgpa,
+      "0.01",
+      4,
+    );
+    const completedInput = field(
+      "Completed credit hours",
+      completedCredits || null,
+      "1",
+    );
+    const expectedInput = field(
+      forecastMatch
+        ? "Expected current-semester GPA (from course forecast, editable)"
+        : "Expected current-semester GPA",
+      forecastMatch ? forecastMatch[1] : null,
+      "0.01",
+      4,
+    );
+    const currentInput = field("Current-semester credit hours", null, "1");
+    const targetInput = field("Target CGPA (optional)", null, "0.01", 4);
+    const body = el("div", "cp-cgpa-body");
+    panel.append(title, note, grid, body);
+    const num = (input) => {
+      const value = parseFloat(input.value);
+      return Number.isFinite(value) ? value : null;
+    };
+    const render = () => {
+      const prev = num(prevInput), done = num(completedInput);
+      const expected = num(expectedInput), current = num(currentInput);
+      const target = num(targetInput);
+      const validGpa = (value) => value !== null && value >= 0 && value <= 4;
+      if (!validGpa(prev) || !(done > 0) || !validGpa(expected) || !(current > 0)) {
+        body.replaceChildren(
+          el("p", "cp-cgpa-hint", "Fill current CGPA (0-4), completed credit hours, expected GPA (0-4) and current-semester credit hours to see the prediction."),
+        );
+        return;
+      }
+      const totalCredits = done + current;
+      const predicted = (prev * done + expected * current) / totalCredits;
+      const change = predicted - prev;
+      const rows = [
+        ["Current CGPA", prev.toFixed(2)],
+        ["Expected current-semester GPA", expected.toFixed(2)],
+        ["Predicted CGPA after this semester", predicted.toFixed(2)],
+        ["Change", `${change >= 0 ? "+" : ""}${change.toFixed(2)}`],
+        ["Credit hours (completed + current = total)", `${done} + ${current} = ${totalCredits}`],
+      ];
+      if (target !== null && validGpa(target)) {
+        const needed = (target * totalCredits - prev * done) / current;
+        rows.push([
+          `GPA needed this semester for ${target.toFixed(2)} CGPA`,
+          needed <= 0 ? "Already secured" : needed > 4 ? `${needed.toFixed(2)} (not possible this semester)` : needed.toFixed(2),
+        ]);
+      }
+      const table = el("table", "cp-cgpa-results");
+      for (const [label, value] of rows) {
+        const row = document.createElement("tr");
+        row.append(el("td", "", label), el("td", "cp-cgpa-value", value));
+        table.append(row);
+      }
+      body.replaceChildren(table);
+    };
+    panel.addEventListener("input", render);
+    render();
+    if (anchorTable) {
+      const anchor = anchorTable.parentElement?.classList.contains("cp-table-scroll")
+        ? anchorTable.parentElement
+        : anchorTable;
+      own(panel, anchor.parentNode, anchor);
+    } else {
+      main.prepend(panel);
+      undo.push(() => panel.remove());
+    }
+  }
+
   function celebration(main) {
     const notice = main.querySelector(".notification.success");
     if (
@@ -1340,6 +1488,7 @@
       assignments,
       celebration,
       marksForecast,
+      cgpaPredictor,
       files,
       courseContents,
       timetable,
