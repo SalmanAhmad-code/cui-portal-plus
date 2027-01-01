@@ -1196,11 +1196,11 @@
       const id = el.id;
       if (/gv(FinalLab|LabFinal)/i.test(id)) add("labFinal", v);
       else if (/gvLab.*(Assign|Task)/i.test(id) || /gv(Assign|Task).*Lab/i.test(id)) add("labAssignment", v);
-      else if (/gvLab.*Mid/i.test(id) || /gvMid.*Lab/i.test(id)) add("labMid", v);
+      else if (/gvLab.*(Mid|Sessional)/i.test(id) || /gv(Mid|Sessional).*Lab/i.test(id)) add("labMid", v);
       else if (/gvLab/i.test(id)) add("labOther", v);
       else if (/gvQuiz/i.test(id)) add("quiz", v);
       else if (/gv(Assign|Task)/i.test(id)) add("assignment", v);
-      else if (/gvMid/i.test(id)) add("mid", v);
+      else if (/gv(Mid|Sessional)/i.test(id)) add("mid", v);
       else if (/gvFinals?(_|$)/i.test(id)) add("theoryFinal", v);
     }
     const hasLab = ["labAssignment", "labMid", "labFinal", "labOther"]
