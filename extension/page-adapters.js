@@ -3,7 +3,9 @@
   let preferences = PortalSettings.normalize(null),
     undo = [],
     mounted = null,
-    pending = false;
+    pending = false,
+    trackerKey = null,
+    trackerRun = 0;
   const mark = (node, name) => {
     if (!node.classList.contains(name)) {
       node.classList.add(name);
@@ -136,6 +138,8 @@
     for (const action of undo.reverse()) action();
     undo = [];
     mounted = null;
+    trackerKey = null;
+    trackerRun++;
   }
   function ecard(main) {
     if (!/studentecard\.aspx$/i.test(location.pathname)) return;
@@ -1196,12 +1200,19 @@
       else theoryInternal = (theoryInternal || 0) + v;
     }
     if (theoryInternal === null && labInternal === null) return;
+    // COMSATS grading criteria (Registrar notification, effective Fall 2021):
+    // percentage is rounded to the nearest whole number (.5 rounds up), so a
+    // raw total of 49.5 rounds to 50 and earns the minimum passing grade D.
     const GRADES = [
-      ["A", 85, 4.0], ["A-", 80, 3.66], ["B+", 75, 3.33], ["B", 71, 3.0],
-      ["B-", 68, 2.66], ["C+", 64, 2.33], ["C", 61, 2.0], ["D", 50, 1.0],
+      ["A", 85, 100, 4.0], ["A-", 80, 84, 3.66], ["B+", 75, 79, 3.33],
+      ["B", 71, 74, 3.0], ["B-", 68, 70, 2.66], ["C+", 64, 67, 2.33],
+      ["C", 61, 63, 2.0], ["C-", 58, 60, 1.66], ["D+", 54, 57, 1.3],
+      ["D", 50, 53, 1.0], ["F", 0, 49, 0],
     ];
     const gradeFor = (marks) =>
-      GRADES.find(([, min]) => Math.round(marks) >= min) || ["F", 0, 0];
+      GRADES.find(([, min]) => Math.round(marks) >= min) || GRADES[GRADES.length - 1];
+    // Raw total needed for a grade band, allowing for .5-up rounding.
+    const rawNeededFor = (min) => Math.max(0, min - 0.5);
     // Credit hours from the course header, e.g. "(2+1)" = theory 2 + lab 1.
     // No such element means a non-lab course, default 3 credit hours.
     const creditText = main.querySelector("#DataContent_lbCreditHours")?.textContent || "";
@@ -1217,7 +1228,9 @@
       <div class="cp-mf-credits">
         <label>Theory credits <input type="number" min="0" max="6" step="1" value="${defaultTheoryCredits}" data-cp-theory-credits></label>
         <label>Lab credits <input type="number" min="0" max="6" step="1" value="${defaultLabCredits}" data-cp-lab-credits></label>
+        <label>Expected finals marks / 50 <input type="number" min="0" max="50" step="0.5" data-cp-expected-final></label>
       </div>
+      <p class="cp-mf-note">COMSATS grades: A 85+ (4.00) · A- 80-84 (3.66) · B+ 75-79 (3.33) · B 71-74 (3.00) · B- 68-70 (2.66) · C+ 64-67 (2.33) · C 61-63 (2.00) · C- 58-60 (1.66) · D+ 54-57 (1.30) · D 50-53 (1.00, minimum pass) · F below 50 (0.00). Percentage rounds to the nearest whole number, .5 up — so 49.5 total rounds to 50 and passes with D.</p>
       <div class="cp-mf-body"></div>`;
     const body = panel.querySelector(".cp-mf-body");
     const render = () => {
@@ -1229,21 +1242,45 @@
       if (!total) { body.innerHTML = "<p>Set credit hours to see the forecast.</p>"; return; }
       const internal = ((theoryInternal || 0) * tc + (labInternal || 0) * lc) / total;
       const pct = (internal / 50) * 100;
-      const forecast = internal + (pct / 100) * 50;
-      const [g, , gp] = gradeFor(forecast);
-      const rows = GRADES.slice(0, 6).map(([name, min]) => {
-        const need = min - internal;
+      const expectedInput = panel.querySelector("[data-cp-expected-final]");
+      if (expectedInput.value === "")
+        expectedInput.value = ((pct / 100) * 50).toFixed(1);
+      const expectedFinal = Math.min(50, Math.max(0,
+        parseFloat(expectedInput.value) || 0));
+      const forecast = internal + expectedFinal;
+      const [g, , , gp] = gradeFor(forecast);
+      // Pass helper: D is the minimum passing grade (50-53, 1.00). With
+      // .5-up rounding, a raw total of 49.5 already rounds to 50 = D.
+      const passNeed = rawNeededFor(50) - internal;
+      const passState = passNeed <= 0
+        ? `Pass already secured: internal ${internal.toFixed(2)} rounds to ${Math.round(internal)}% even with 0 in finals, so at least D (1.00) is locked.`
+        : passNeed > 50
+          ? `Pass not possible: you need ${passNeed.toFixed(1)} more marks but only 50 remain in finals.`
+          : `To pass this subject (D, 50%): need ${passNeed.toFixed(1)} / 50 in finals (${Math.ceil(passNeed)} if marks are whole numbers).`;
+      const passCls = passNeed <= 0 ? "cp-ok" : passNeed > 50 ? "cp-no" : "";
+      // Next grade above the expected total, if any.
+      const nextGrade = [...GRADES].reverse().find(([, min]) => rawNeededFor(min) > forecast);
+      const nextState = nextGrade
+        ? `Next grade ${nextGrade[0]} (${nextGrade[1]}-${nextGrade[2]}, ${nextGrade[3].toFixed(2)}): need ${(rawNeededFor(nextGrade[1]) - internal).toFixed(1)} / 50 in finals${rawNeededFor(nextGrade[1]) - internal > 50 ? " (not possible)" : ""}.`
+        : "Expected total is already in the top grade band (A).";
+      const rows = GRADES.slice(0, -1).map(([name, min, max, points]) => {
+        const need = rawNeededFor(min) - internal;
         const state = need <= 0 ? "Already secured" :
           need > 50 ? "Not possible" :
-          `Need ${need.toFixed(1)} / 50 across finals`;
+          `Need ${need.toFixed(1)} / 50 in finals`;
         const cls = need <= 0 ? "cp-ok" : need > 50 ? "cp-no" : "";
-        return `<tr><td>${name} (${min}+)</td><td class="${cls}">${state}</td></tr>`;
+        const label = name === "A" ? "A (85+, 4.00)" :
+          `${name} (${min}-${max}, ${points.toFixed(2)})${name === "D" ? " · minimum pass" : ""}`;
+        return `<tr><td>${label}</td><td class="${cls}">${state}</td></tr>`;
       }).join("");
       body.innerHTML = `
-        <p class="cp-mf-internal">Combined internal marks <b>${internal.toFixed(2)} / 50</b> (${pct.toFixed(1)}%)
+        <p class="cp-mf-internal">Combined internal marks <b>${internal.toFixed(2)} / 50</b> (${pct.toFixed(1)}% of internal, ${internal.toFixed(1)}% of the full 100 secured so far)
         ${theoryInternal !== null ? `· Theory ${theoryInternal.toFixed(2)}/50` : ""}
-        ${labInternal !== null ? `· Lab ${labInternal.toFixed(2)}/50` : ""}</p>
-        <p class="cp-mf-forecast">Forecast if finals go like internal: <b>${forecast.toFixed(1)} / 100 · ${g} (${gp.toFixed(2)})</b></p>
+        ${labInternal !== null ? `· Lab ${labInternal.toFixed(2)}/50` : ""}
+        · Remaining: finals 50 marks</p>
+        <p class="cp-mf-pass ${passCls}">${passState}</p>
+        <p class="cp-mf-forecast">Expected total with ${expectedFinal.toFixed(1)} / 50 in finals: <b>${forecast.toFixed(1)} / 100 · ${g} (${gp.toFixed(2)})</b></p>
+        <p class="cp-mf-note">${nextState}</p>
         <table class="cp-mf-targets">${rows}</table>`;
     };
     panel.addEventListener("input", render);
@@ -1388,6 +1425,636 @@
     own(panel, anchor.parentNode, anchor);
   }
 
+  // New marks & uploads tracker (contributed by Qasim Shabir).
+  // Compares the marks / course files visible on this page with a local
+  // snapshot from the last visit and highlights what is new or changed.
+  // Only hashes are stored: item identities and mark/file fingerprints are
+  // SHA-256 hashed, scoped per student by the hashed enrollment from
+  // identity.js. Actual mark values and file names are never saved, and
+  // nothing is sent anywhere. Pending highlights stay until the student
+  // clicks "Mark all seen".
+  async function updatesTracker(main) {
+    if (main.querySelector(".cp-updates-tracker")) return;
+    const path = location.pathname.toLowerCase();
+    const onContentsPage =
+      /courseportalcontentssummary\.aspx$/.test(path) ||
+      /content|download|material/.test(path);
+    const onMarksPage =
+      /qamarks|quizassignmentmarks|assignmentmarks|marks|result|grade/.test(
+        path,
+      ) || Boolean(main.querySelector('[id$="_lblProjectedMarks"]'));
+    if (!onContentsPage && !onMarksPage) {
+      // Still allow a strong generic signal from table headers below.
+      const strong = [...main.querySelectorAll("table")].some((table) => {
+        const head = text(table.rows[0] || table);
+        return (
+          (/obtained/i.test(head) && /total|max/i.test(head)) ||
+          (/download\s*files?/i.test(head) && /upload\s*date/i.test(head))
+        );
+      });
+      if (!strong) return;
+    }
+    const key = location.href;
+    if (trackerKey === key) return;
+
+    const normalize = (value) =>
+      String(value || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .toLowerCase();
+    const hash = async (value) => {
+      const input = `cui-portal-plus-updates-v1:${value}`;
+      try {
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          encoder.encode(input),
+        );
+        return [...new Uint8Array(digest)]
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("")
+          .slice(0, 32);
+      } catch {
+        let h1 = 0xdeadbeef;
+        let h2 = 0x41c6ce57;
+        for (let i = 0; i < input.length; i++) {
+          const code = input.charCodeAt(i);
+          h1 = Math.imul(h1 ^ code, 2654435761);
+          h2 = Math.imul(h2 ^ code, 1597334677);
+        }
+        h1 =
+          Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^
+          Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 =
+          Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^
+          Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (
+          (h2 >>> 0).toString(16).padStart(8, "0") +
+          (h1 >>> 0).toString(16).padStart(8, "0")
+        );
+      }
+    };
+    const skipped = (node) =>
+      !node ||
+      node.closest(
+        ".cp-original-ecard,.cp-profile-card,.cp-customizer-host," +
+          ".cp-marks-forecast,.cp-updates-tracker,.cp-bulk-toolbar",
+      );
+    const courseSelect = main.querySelector(
+      "#DataContent_ddlCourses, select[name*='ddlCourses' i], " +
+        "select[id*='course' i], select[name*='course' i]",
+    );
+    const courseContext = normalize(
+      text(courseSelect?.selectedOptions?.[0]),
+    ).replace(/^-+\s*select course\s*-+$/, "");
+    const items = [];
+    let anchor = null;
+
+    // --- Marks / result rows ---
+    if (onMarksPage || !onContentsPage) {
+      const qualifies = (table) =>
+        [...table.rows].some((row) => {
+          const joined = [...row.cells].map(text).join(" ");
+          return (
+            row.cells.length >= 2 &&
+            /obtained|marks|score|grade|gpa/i.test(joined) &&
+            /assessment|course|quiz|assignment|midterm|final|total|title|name/i.test(
+              joined,
+            )
+          );
+        });
+      const tables = [...main.querySelectorAll("table")].filter(
+        (table) =>
+          !skipped(table) &&
+          !table.parentElement?.closest("table") &&
+          ![...table.querySelectorAll("table")].some(qualifies),
+      );
+      for (const [tableIndex, table] of tables.entries()) {
+        const header = [...table.rows].find((row) => {
+          const labels = [...row.cells].map(text);
+          const joined = labels.join(" ");
+          return (
+            row.cells.length >= 2 &&
+            /obtained|marks|score|grade|gpa/i.test(joined) &&
+            /assessment|course|quiz|assignment|midterm|final|total|title|name/i.test(
+              joined,
+            ) &&
+            !/present|absent|deadline|submission/i.test(joined)
+          );
+        });
+        if (!header) continue;
+        const labels = [...header.cells].map(text);
+        const column = (pattern) =>
+          labels.findIndex((label) => pattern.test(label));
+        const valueAt = labels
+          .map((label, index) => ({ label, index }))
+          .filter(
+            ({ label }) =>
+              /obtained|score|grade|gpa/i.test(label) ||
+              (/marks/i.test(label) &&
+                !/total|max|weightage|projected/i.test(label)),
+          )
+          .map(({ index }) => index);
+        if (!valueAt.length) continue;
+        const totalAt = column(/total|max|out\s*of|weightage/i);
+        const courseAt = column(/course|subject/i);
+        const labelAt = column(
+          /assessment|activity|quiz|assignment|title|name|description/i,
+        );
+        const nameAt = labelAt >= 0 ? labelAt : courseAt;
+        if (nameAt < 0) continue;
+        const tableContext = normalize(
+          table.id || text(table.caption) || `table-${tableIndex}`,
+        );
+        const seenLabels = new Map();
+        for (const row of [...table.rows]) {
+          if (row === header || row.cells.length < 2 || skipped(row))
+            continue;
+          if (
+            row.cells.length === 1 ||
+            (row.cells[0] && row.cells[0].colSpan > 1 && !row.cells[1])
+          )
+            continue;
+          const cellText = (index) =>
+            index >= 0 && row.cells[index] ? text(row.cells[index]) : "";
+          const label = cellText(nameAt);
+          if (!label || /^(total|grand total|projected|summary)\b/i.test(label))
+            continue;
+          const values = valueAt.map(cellText);
+          const total = cellText(totalAt);
+          if (!values.some(Boolean) && !/\d/.test(total)) continue;
+          const course = courseAt >= 0 && courseAt !== nameAt
+            ? cellText(courseAt)
+            : "";
+          const display = (course ? `${course} — ${label}` : label).slice(
+            0,
+            90,
+          );
+          const identityBase = normalize(
+            `${tableContext}|${course}|${label}|${total}`,
+          );
+          const occurrence = (seenLabels.get(identityBase) || 0) + 1;
+          seenLabels.set(identityBase, occurrence);
+          items.push({
+            kind: "mark",
+            name: display,
+            identity: `${identityBase}|${occurrence}`,
+            fingerprint: normalize(values.join("|") || "pending"),
+            row,
+            badgeCell: row.cells[valueAt[0]] || row.cells[nameAt],
+          });
+          anchor = anchor || table;
+        }
+      }
+    }
+
+    // --- Course contents / uploaded files ---
+    if (onContentsPage || !onMarksPage) {
+      const filePattern =
+        /\.(pdf|docx?|pptx?|xlsx?|zip|rar|7z|txt|csv|jpe?g|png|gif|mp4|mp3)(\?|#|$)/i;
+      const links = [...main.querySelectorAll("a[href]")].filter((link) => {
+        if (skipped(link) || link.closest("nav,header,footer")) return false;
+        const href = link.getAttribute("href") || "";
+        if (/^(javascript:|mailto:|#)/i.test(href)) return false;
+        if (/submit|upload\s*assignment/i.test(`${href} ${text(link)}`))
+          return false;
+        return (
+          /downloadfile\.aspx/i.test(href) ||
+          filePattern.test(href) ||
+          link.hasAttribute("download")
+        );
+      });
+      const seenIdentities = new Set();
+      for (const link of links) {
+        const row = link.closest("tr");
+        const table = link.closest("table");
+        let title = "";
+        let uploadDate = "";
+        if (table && row) {
+          const header = [...table.rows].find((entry) =>
+            [...entry.cells].some((cell) => /title|file|upload/i.test(text(cell))),
+          );
+          if (header) {
+            const labels = [...header.cells].map(text);
+            const titleAt = labels.findIndex((label) => /title/i.test(label));
+            const dateAt = labels.findIndex((label) =>
+              /upload\s*date|date/i.test(label),
+            );
+            if (titleAt >= 0 && row.cells[titleAt])
+              title = text(row.cells[titleAt]);
+            if (dateAt >= 0 && row.cells[dateAt])
+              uploadDate = text(row.cells[dateAt]);
+          }
+          if (!title) {
+            title =
+              [...row.cells]
+                .map(text)
+                .filter(
+                  (value) =>
+                    value &&
+                    !/^\d{1,2}[-/ ]\w{3,9}[-/ ]\d{2,4}/.test(value) &&
+                    !/^download$/i.test(value),
+                )
+                .sort((a, b) => b.length - a.length)[0] || "";
+          }
+        }
+        if (!title || /^download$/i.test(title))
+          title = text(link) || link.getAttribute("title") || "";
+        let linkId = "";
+        try {
+          const url = new URL(link.href, location.href);
+          // Keep only stable-looking identifiers; volatile session/token
+          // parameters would otherwise look like a changed file each visit.
+          const params = [...url.searchParams.entries()]
+            .filter(([name]) => /id|file|name|path|code/i.test(name))
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([name, value]) => `${name}=${value}`)
+            .join("&");
+          linkId = `${url.pathname}?${params}`;
+        } catch {
+          linkId = link.getAttribute("href") || "";
+        }
+        if (!title || /^download$/i.test(title)) {
+          title = linkId.split("/").pop() || "File";
+          try {
+            title = decodeURIComponent(title);
+          } catch {}
+        }
+        const genericTitle = /^(download|file|view|open)$/i.test(title.trim());
+        const identity = normalize(
+          genericTitle
+            ? `${courseContext}|${linkId}`
+            : `${courseContext}|${title}|${uploadDate}`,
+        );
+        if (seenIdentities.has(identity)) continue;
+        seenIdentities.add(identity);
+        items.push({
+          kind: "upload",
+          name: title.replace(/\s+/g, " ").trim().slice(0, 90),
+          identity,
+          fingerprint: normalize(linkId),
+          row: row || link,
+          badgeCell: link.closest("td,th") || link.parentElement || link,
+        });
+        anchor = anchor || table || row || link;
+      }
+    }
+
+    if (!items.length || !anchor) return;
+    items.splice(500);
+    trackerKey = key;
+    const runId = ++trackerRun;
+
+    for (const item of items) {
+      item.id = await hash(`${item.kind}|${item.identity}`);
+      item.fingerprintHash = await hash(
+        `${item.kind}|${item.identity}|${item.fingerprint}`,
+      );
+    }
+    let owner = "shared";
+    try {
+      owner =
+        (await globalThis.PortalIdentity?.ownerHash(document)) || "shared";
+    } catch {}
+    const contextHash = await hash(
+      `${onContentsPage ? "uploads" : "marks"}|${path}|${courseContext}`,
+    );
+    const storageKey = `cuiPortalPlusUpdates:v1:${owner}:${contextHash}`;
+    const extensionStorage = Boolean(globalThis.chrome?.storage?.local);
+    const storeGet = async () => {
+      if (extensionStorage)
+        return (await chrome.storage.local.get(storageKey))[storageKey];
+      try {
+        return JSON.parse(localStorage.getItem(storageKey));
+      } catch {
+        return null;
+      }
+    };
+    const storeSet = async (value) => {
+      if (extensionStorage)
+        await chrome.storage.local.set({ [storageKey]: value });
+      else localStorage.setItem(storageKey, JSON.stringify(value));
+    };
+    const storeRemove = async () => {
+      if (extensionStorage) await chrome.storage.local.remove(storageKey);
+      else localStorage.removeItem(storageKey);
+    };
+    const snapshot = () => ({
+      v: 1,
+      updatedAt: new Date().toISOString(),
+      seen: Object.fromEntries(
+        items.slice(0, 500).map((item) => [item.id, item.fingerprintHash]),
+      ),
+    });
+
+    let stored = null;
+    let storageFailed = false;
+    try {
+      stored = await storeGet();
+    } catch {
+      storageFailed = true;
+    }
+    if (
+      runId !== trackerRun ||
+      !main.isConnected ||
+      main.querySelector(".cp-updates-tracker")
+    )
+      return;
+    const firstVisit =
+      !stored || !stored.seen || typeof stored.seen !== "object";
+    if (firstVisit && !storageFailed) {
+      try {
+        await storeSet(snapshot());
+      } catch {
+        storageFailed = true;
+      }
+    }
+    const seen = firstVisit ? {} : stored.seen;
+    const changes = firstVisit
+      ? []
+      : items
+          .map((item) => ({
+            item,
+            state:
+              !(item.id in seen)
+                ? "new"
+                : seen[item.id] !== item.fingerprintHash
+                  ? "changed"
+                  : null,
+          }))
+          .filter((entry) => entry.state);
+
+    const panel = el("section", "cp-updates-tracker");
+    panel.setAttribute("aria-label", "New marks and uploads tracker");
+    panel.append(el("h3", null, "New marks & uploads"));
+    const status = el("p", "cp-ut-status");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    const list = el("ul", "cp-ut-list");
+    const actions = el("div", "cp-ut-actions");
+    const seenButton = el("button", "cp-ut-seen", "Mark all seen");
+    seenButton.type = "button";
+    const resetButton = el("button", "cp-ut-reset", "Reset tracker");
+    resetButton.type = "button";
+    actions.append(seenButton, resetButton);
+    panel.append(status, list, actions);
+
+    const describe = () => {
+      const count = (kind, state) =>
+        changes.filter(
+          (entry) => entry.item.kind === kind && entry.state === state,
+        ).length;
+      const parts = [];
+      const add = (n, label) => {
+        if (n) parts.push(`${n} ${label}${n === 1 ? "" : "s"}`);
+      };
+      add(count("upload", "new"), "new upload");
+      add(count("mark", "new"), "new mark");
+      add(count("mark", "changed"), "changed mark");
+      add(count("upload", "changed"), "changed upload");
+      return parts.join(" · ");
+    };
+    const renderStatus = (message) => {
+      status.textContent = message;
+      list.replaceChildren();
+      for (const entry of changes.slice(0, 8)) {
+        const row = el("li");
+        row.append(
+          el(
+            "span",
+            `cp-ut-badge cp-ut-${entry.state}`,
+            entry.state === "new" ? "NEW" : "CHANGED",
+          ),
+          document.createTextNode(` ${entry.item.name}`),
+        );
+        list.append(row);
+      }
+      if (changes.length > 8)
+        list.append(el("li", null, `+${changes.length - 8} more below`));
+      seenButton.disabled = !changes.length;
+    };
+    if (storageFailed)
+      renderStatus(
+        "Tracker could not read local storage, so changes cannot be compared on this visit.",
+      );
+    else if (firstVisit)
+      renderStatus(
+        "Tracking started. Current marks and files are saved as the baseline; anything new or changed will be highlighted here on your next visit.",
+      );
+    else if (changes.length)
+      renderStatus(
+        `${describe()} since your last visit. Highlights stay until you mark them seen.`,
+      );
+    else
+      renderStatus(
+        "No new marks or uploads since your last visit. Tracking is on for this page.",
+      );
+
+    const badges = [];
+    for (const entry of changes) {
+      mark(entry.item.row, `cp-ut-row-${entry.state}`);
+      const badge = el(
+        "span",
+        `cp-ut-badge cp-ut-${entry.state}`,
+        entry.state === "new" ? "NEW" : "CHANGED",
+      );
+      badges.push(own(badge, entry.item.badgeCell));
+    }
+    const clearHighlights = () => {
+      changes.length = 0;
+      for (const badge of badges) badge.remove();
+      badges.length = 0;
+      for (const row of main.querySelectorAll(
+        ".cp-ut-row-new,.cp-ut-row-changed",
+      ))
+        row.classList.remove("cp-ut-row-new", "cp-ut-row-changed");
+    };
+    const onSeen = async () => {
+      seenButton.disabled = true;
+      try {
+        await storeSet(snapshot());
+        clearHighlights();
+        renderStatus("All caught up. Current marks and files are now the baseline.");
+      } catch {
+        seenButton.disabled = false;
+        status.textContent =
+          "Could not save locally, so highlights were kept. Try again.";
+      }
+    };
+    const onReset = async () => {
+      resetButton.disabled = true;
+      try {
+        await storeRemove();
+        await storeSet(snapshot());
+        clearHighlights();
+        renderStatus("Tracker reset. Current marks and files are the new baseline.");
+      } catch {
+        status.textContent = "Could not reset the tracker locally. Try again.";
+      } finally {
+        resetButton.disabled = false;
+      }
+    };
+    seenButton.addEventListener("click", onSeen);
+    resetButton.addEventListener("click", onReset);
+    undo.push(() => {
+      seenButton.removeEventListener("click", onSeen);
+      resetButton.removeEventListener("click", onReset);
+    });
+    const anchorBox = anchor.parentElement?.classList.contains(
+      "cp-table-scroll",
+    )
+      ? anchor.parentElement
+      : anchor;
+    if (anchorBox.parentNode) own(panel, anchorBox.parentNode, anchorBox);
+    else own(panel, main, main.firstChild);
+  }
+
+  function cgpaPredictor(main) {
+    if (main.querySelector(".cp-cgpa-predictor")) return;
+    const path = location.pathname.toLowerCase();
+    const tables = [...main.querySelectorAll("table")].filter(
+      (table) => !table.closest(".cp-ecard, .cp-profile, .cp-customizer, .cp-marks-forecast"),
+    );
+    const headerCells = (table) =>
+      [...table.querySelectorAll("thead th, tr:first-child th, tr:first-child td")].map((cell) =>
+        text(cell).toLowerCase(),
+      );
+    const findCol = (headers, patterns) =>
+      headers.findIndex((header) => patterns.some((pattern) => pattern.test(header)));
+    // Completed semesters: rows with a semester label, a GPA (not CGPA) and
+    // credit hours. Weighted CGPA = sum(GPA x credits) / sum(credits).
+    let points = 0, completedCredits = 0, semesters = 0, anchorTable = null;
+    for (const table of tables) {
+      const headers = headerCells(table);
+      const gpaCol = findCol(headers, [/^gpa$/, /semester gpa/, /\bgpa\b/]);
+      const creditCol = findCol(headers, [/credit/, /^ch$/, /cr\.? ?hrs?/]);
+      const semCol = findCol(headers, [/semester/, /^sem$/]);
+      if (gpaCol < 0 || headers[gpaCol].includes("cgpa")) continue;
+      if (!anchorTable && (semCol >= 0 || /result|transcript|grade|cgpa|semester/.test(path)))
+        anchorTable = table;
+      if (creditCol < 0) continue;
+      for (const row of table.querySelectorAll("tbody tr, tr")) {
+        const cells = [...row.querySelectorAll("td")];
+        if (cells.length <= Math.max(gpaCol, creditCol)) continue;
+        const label = semCol >= 0 && cells[semCol] ? text(cells[semCol]) : "";
+        if (/current|in progress|ongoing/i.test(label)) continue;
+        const gpa = parseFloat(text(cells[gpaCol]));
+        const credits = parseFloat(text(cells[creditCol]));
+        if (!(gpa >= 0 && gpa <= 4) || !(credits > 0 && credits <= 40)) continue;
+        points += gpa * credits;
+        completedCredits += credits;
+        semesters++;
+      }
+    }
+    const cgpaMatch = text(main).match(/\bCGPA\s*[:\-]?\s*([0-4](?:\.\d{1,2})?)\b/i);
+    const relevant =
+      anchorTable ||
+      /result|transcript|grade|cgpa/.test(path) ||
+      (cgpaMatch && /semester|gpa/.test(text(main).toLowerCase()));
+    if (!relevant) return;
+    const parsedCgpa = completedCredits ? points / completedCredits : null;
+    const shownCgpa = cgpaMatch ? parseFloat(cgpaMatch[1]) : null;
+    // Expected current-semester GPA: prefill from the course GPA forecast
+    // panel when it is on the page; the student can edit it either way.
+    const forecastText = main.querySelector(".cp-mf-forecast b")?.textContent || "";
+    const forecastMatch = forecastText.match(/\(([0-4](?:\.\d{1,2})?)\)/);
+    const panel = el("section", "cp-cgpa-predictor");
+    const title = el("h3", "", "CGPA predictor");
+    const note = el(
+      "p",
+      "cp-cgpa-note",
+      semesters
+        ? `Current CGPA calculated from ${semesters} completed semester(s) on this page: sum(GPA x credit hours) / sum(credit hours). Enter your expected current-semester GPA to see the predicted CGPA after this semester's result. Nothing is saved or sent anywhere.`
+        : "Enter your current CGPA, completed credit hours and expected current-semester GPA to see the predicted CGPA after this semester's result. Nothing is saved or sent anywhere.",
+    );
+    const grid = el("div", "cp-cgpa-grid");
+    const field = (label, value, step, max) => {
+      const wrap = el("label", "cp-cgpa-field", label);
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = "0";
+      if (max) input.max = String(max);
+      input.step = step;
+      if (value !== null && value !== undefined) input.value = value;
+      wrap.append(input);
+      grid.append(wrap);
+      return input;
+    };
+    const prevInput = field(
+      "Current CGPA (completed semesters)",
+      parsedCgpa !== null ? parsedCgpa.toFixed(2) : shownCgpa,
+      "0.01",
+      4,
+    );
+    const completedInput = field(
+      "Completed credit hours",
+      completedCredits || null,
+      "1",
+    );
+    const expectedInput = field(
+      forecastMatch
+        ? "Expected current-semester GPA (from course forecast, editable)"
+        : "Expected current-semester GPA",
+      forecastMatch ? forecastMatch[1] : null,
+      "0.01",
+      4,
+    );
+    const currentInput = field("Current-semester credit hours", null, "1");
+    const targetInput = field("Target CGPA (optional)", null, "0.01", 4);
+    const body = el("div", "cp-cgpa-body");
+    panel.append(title, note, grid, body);
+    const num = (input) => {
+      const value = parseFloat(input.value);
+      return Number.isFinite(value) ? value : null;
+    };
+    const render = () => {
+      const prev = num(prevInput), done = num(completedInput);
+      const expected = num(expectedInput), current = num(currentInput);
+      const target = num(targetInput);
+      const validGpa = (value) => value !== null && value >= 0 && value <= 4;
+      if (!validGpa(prev) || !(done > 0) || !validGpa(expected) || !(current > 0)) {
+        body.replaceChildren(
+          el("p", "cp-cgpa-hint", "Fill current CGPA (0-4), completed credit hours, expected GPA (0-4) and current-semester credit hours to see the prediction."),
+        );
+        return;
+      }
+      const totalCredits = done + current;
+      const predicted = (prev * done + expected * current) / totalCredits;
+      const change = predicted - prev;
+      const rows = [
+        ["Current CGPA", prev.toFixed(2)],
+        ["Expected current-semester GPA", expected.toFixed(2)],
+        ["Predicted CGPA after this semester", predicted.toFixed(2)],
+        ["Change", `${change >= 0 ? "+" : ""}${change.toFixed(2)}`],
+        ["Credit hours (completed + current = total)", `${done} + ${current} = ${totalCredits}`],
+      ];
+      if (target !== null && validGpa(target)) {
+        const needed = (target * totalCredits - prev * done) / current;
+        rows.push([
+          `GPA needed this semester for ${target.toFixed(2)} CGPA`,
+          needed <= 0 ? "Already secured" : needed > 4 ? `${needed.toFixed(2)} (not possible this semester)` : needed.toFixed(2),
+        ]);
+      }
+      const table = el("table", "cp-cgpa-results");
+      for (const [label, value] of rows) {
+        const row = document.createElement("tr");
+        row.append(el("td", "", label), el("td", "cp-cgpa-value", value));
+        table.append(row);
+      }
+      body.replaceChildren(table);
+    };
+    panel.addEventListener("input", render);
+    render();
+    if (anchorTable) {
+      const anchor = anchorTable.parentElement?.classList.contains("cp-table-scroll")
+        ? anchorTable.parentElement
+        : anchorTable;
+      own(panel, anchor.parentNode, anchor);
+    } else {
+      main.prepend(panel);
+      undo.push(() => panel.remove());
+    }
+  }
+
   function celebration(main) {
     const notice = main.querySelector(".notification.success");
     if (
@@ -1476,6 +2143,8 @@
       celebration,
       marksForecast,
       attendancePlanner,
+      updatesTracker,
+      cgpaPredictor,
       files,
       courseContents,
       timetable,
