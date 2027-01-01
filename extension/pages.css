@@ -1263,33 +1263,39 @@
   }
 }
 
-/* Course marks: GPA forecast & targets panel. */
+/* Course marks: grade forecast (compact cards). */
 @media screen {
   html[data-cui-plus] .cp-marks-forecast {
     background: var(--cp-surface) !important; color: var(--cp-text) !important;
     border: 1px solid var(--cp-border) !important; border-radius: var(--cp-radius, 14px) !important;
-    padding: 20px !important; margin: 0 0 18px !important;
+    padding: 18px 20px !important; margin: 0 0 18px !important;
   }
-  html[data-cui-plus] .cp-marks-forecast h3 { margin: 0 0 6px !important; font-size: 17px !important; }
-  html[data-cui-plus] .cp-mf-note { color: var(--cp-muted) !important; font-size: 12px !important; margin: 0 0 16px !important; }
-  html[data-cui-plus] .cp-mf-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 18px !important; }
-  @media (max-width: 800px) { html[data-cui-plus] .cp-mf-grid { grid-template-columns: 1fr !important; } }
-  html[data-cui-plus] .cp-mf-col h4 { margin: 0 0 8px !important; font-size: 14px !important; }
-  html[data-cui-plus] .cp-mf-internal { margin: 0 0 4px !important; font-size: 14px !important; }
-  html[data-cui-plus] .cp-mf-parts { color: var(--cp-muted) !important; font-size: 12px !important; margin: 0 0 10px !important; }
-  html[data-cui-plus] .cp-mf-forecast { margin: 0 0 12px !important; font-size: 13px !important; }
-  html[data-cui-plus] .cp-mf-pass { margin: 8px 0 !important; font-size: 13px !important; font-weight: 600 !important; }
-  html[data-cui-plus] .cp-mf-pass.cp-ok { color: #12805c !important; }
-  html[data-cui-plus] .cp-mf-pass.cp-no { color: #d92d20 !important; }
-  html[data-cui-plus] .cp-mf-targets { width: 100% !important; border-collapse: collapse !important; font-size: 13px !important; }
-  html[data-cui-plus] .cp-mf-targets td { padding: 7px 8px !important; border-top: 1px solid var(--cp-border) !important; }
-  html[data-cui-plus] .cp-mf-targets .cp-ok { color: #12805c !important; font-weight: 600 !important; }
-  html[data-cui-plus] .cp-mf-targets .cp-no { color: #d92d20 !important; }
-}
-
-@media screen {
-  html[data-cui-plus] .cp-mf-credits { display: flex !important; gap: 18px !important; flex-wrap: wrap !important; margin: 0 0 14px !important; font-size: 13px !important; }
-  html[data-cui-plus] .cp-mf-credits input { width: 56px !important; margin-left: 6px !important; padding: 5px 8px !important; border: 1px solid var(--cp-border) !important; border-radius: 8px !important; background: var(--cp-bg) !important; color: var(--cp-text) !important; }
+  html[data-cui-plus] .cp-mf-head { display: flex !important; justify-content: space-between !important; align-items: baseline !important; margin: 0 0 12px !important; }
+  html[data-cui-plus] .cp-mf-head h3 { margin: 0 !important; font-size: 17px !important; }
+  html[data-cui-plus] .cp-mf-head span { color: var(--cp-muted) !important; font-size: 12px !important; }
+  html[data-cui-plus] .cp-mf-secured { display: flex !important; align-items: baseline !important; gap: 8px !important; margin: 0 0 10px !important; }
+  html[data-cui-plus] .cp-mf-secured b { font-size: 28px !important; line-height: 1 !important; }
+  html[data-cui-plus] .cp-mf-secured span { color: var(--cp-muted) !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-mf-chips { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; margin: 0 0 14px !important; }
+  html[data-cui-plus] .cp-mf-chip { border: 1px solid var(--cp-border) !important; border-radius: 999px !important; padding: 4px 10px !important; font-size: 12px !important; color: var(--cp-muted) !important; }
+  html[data-cui-plus] .cp-mf-chip b { color: var(--cp-text) !important; }
+  html[data-cui-plus] .cp-mf-pending { opacity: .65 !important; }
+  html[data-cui-plus] .cp-mf-finals { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important; gap: 10px !important; margin: 0 0 14px !important; }
+  html[data-cui-plus] .cp-mf-card { border: 1px solid var(--cp-border) !important; border-radius: 12px !important; padding: 12px 14px !important; display: flex !important; flex-direction: column !important; gap: 6px !important; }
+  html[data-cui-plus] .cp-mf-card span { font-size: 13px !important; font-weight: 600 !important; }
+  html[data-cui-plus] .cp-mf-card b { font-size: 20px !important; }
+  html[data-cui-plus] .cp-mf-card small { color: var(--cp-muted) !important; font-size: 11px !important; text-transform: uppercase !important; letter-spacing: .04em !important; }
+  html[data-cui-plus] .cp-mf-card select, html[data-cui-plus] .cp-mf-target select {
+    padding: 7px 9px !important; border: 1px solid var(--cp-border) !important; border-radius: 8px !important;
+    background: var(--cp-bg) !important; color: var(--cp-text) !important; font-size: 14px !important; max-width: 150px !important;
+  }
+  html[data-cui-plus] .cp-mf-forecast { margin: 0 0 6px !important; font-size: 15px !important; }
+  html[data-cui-plus] .cp-mf-pass { margin: 0 0 10px !important; font-size: 13px !important; font-weight: 600 !important; }
+  html[data-cui-plus] .cp-mf-target { display: flex !important; flex-wrap: wrap !important; align-items: center !important; gap: 10px !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-mf-target label { display: flex !important; align-items: center !important; gap: 8px !important; font-weight: 600 !important; }
+  html[data-cui-plus] .cp-marks-forecast .cp-ok { color: #12805c !important; }
+  html[data-cui-plus] .cp-marks-forecast .cp-no { color: #d92d20 !important; }
+  html[data-cui-plus] .cp-mf-note { color: var(--cp-muted) !important; font-size: 12px !important; margin: 10px 0 0 !important; }
 }
 
 /* Attendance planner: 75% target, classes needed / can miss. */

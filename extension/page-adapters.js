@@ -1178,130 +1178,164 @@
   }
 
   function marksForecast(main) {
-    const quiz = main.querySelector("#DataContent_gvQuiz_lblProjectedMarks");
-    if (!quiz || main.querySelector(".cp-marks-forecast")) return;
-    const num = (id) => {
-      const el = main.querySelector(id);
-      const v = el ? parseFloat(el.textContent) : NaN;
-      return Number.isFinite(v) ? v : null;
+    if (!main.querySelector("#DataContent_gvQuiz_lblProjectedMarks") ||
+        main.querySelector(".cp-marks-forecast")) return;
+
+    // Portal "projected marks" are weighted contributions. Theory is
+    // Quiz 15 + Assignment 10 + Mid 25 + Final 50; lab is Lab
+    // assignments 25 + Lab mid 25 + Final lab 50. Theory/lab then combine
+    // by credit hours (3+1 => 75/25, 2+1 => 2/3 + 1/3).
+    const comp = {
+      quiz: null, assignment: null, mid: null, theoryFinal: null,
+      labAssignment: null, labMid: null, labFinal: null, labOther: null,
     };
-    const sum = (ids) => {
-      const vals = ids.map(num).filter((v) => v !== null);
-      return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
-    };
-    // Classify every projected-marks element by its grid: lab grids go to
-    // lab, everything else (quiz, assignments, midterm under any grid name)
-    // goes to theory.
-    // Final grids (gvFinalLab, gvFinal/gvFinals) are the 50-mark final
-    // component, counted as secured once the portal lists them; internal
-    // grids are the other 50.
-    let theoryInternal = null, labInternal = null;
-    let theoryFinal = null, labFinal = null;
+    const add = (key, v) => { comp[key] = (comp[key] || 0) + v; };
     for (const el of main.querySelectorAll('[id$="_lblProjectedMarks"]')) {
       const v = parseFloat(el.textContent);
       if (!Number.isFinite(v)) continue;
-      if (/gv(FinalLab|LabFinal)/i.test(el.id)) labFinal = (labFinal || 0) + v;
-      else if (/gvFinals?(_|$)/i.test(el.id)) theoryFinal = (theoryFinal || 0) + v;
-      else if (/gvLab/i.test(el.id)) labInternal = (labInternal || 0) + v;
-      else theoryInternal = (theoryInternal || 0) + v;
+      const id = el.id;
+      if (/gv(FinalLab|LabFinal)/i.test(id)) add("labFinal", v);
+      else if (/gvLab.*(Assign|Task)/i.test(id) || /gv(Assign|Task).*Lab/i.test(id)) add("labAssignment", v);
+      else if (/gvLab.*Mid/i.test(id) || /gvMid.*Lab/i.test(id)) add("labMid", v);
+      else if (/gvLab/i.test(id)) add("labOther", v);
+      else if (/gvQuiz/i.test(id)) add("quiz", v);
+      else if (/gv(Assign|Task)/i.test(id)) add("assignment", v);
+      else if (/gvMid/i.test(id)) add("mid", v);
+      else if (/gvFinals?(_|$)/i.test(id)) add("theoryFinal", v);
     }
-    if (theoryInternal === null && labInternal === null &&
-        theoryFinal === null && labFinal === null) return;
-    // COMSATS grading criteria (Registrar notification, effective Fall 2021):
-    // percentage is rounded to the nearest whole number (.5 rounds up), so a
-    // raw total of 49.5 rounds to 50 and earns the minimum passing grade D.
+    const hasLab = ["labAssignment", "labMid", "labFinal", "labOther"]
+      .some((k) => comp[k] !== null);
+    const hasTheory = ["quiz", "assignment", "mid", "theoryFinal"]
+      .some((k) => comp[k] !== null);
+    if (!hasTheory && !hasLab) return;
+
     const GRADES = [
-      ["A", 85, 100, 4.0], ["A-", 80, 84, 3.66], ["B+", 75, 79, 3.33],
-      ["B", 71, 74, 3.0], ["B-", 68, 70, 2.66], ["C+", 64, 67, 2.33],
-      ["C", 61, 63, 2.0], ["C-", 58, 60, 1.66], ["D+", 54, 57, 1.3],
-      ["D", 50, 53, 1.0], ["F", 0, 49, 0],
+      ["A", 85, 4.0], ["A-", 80, 3.66], ["B+", 75, 3.33], ["B", 71, 3.0],
+      ["B-", 68, 2.66], ["C+", 64, 2.33], ["C", 61, 2.0], ["C-", 58, 1.66],
+      ["D+", 54, 1.3], ["D", 50, 1.0], ["F", 0, 0],
     ];
-    const gradeFor = (marks) =>
-      GRADES.find(([, min]) => Math.round(marks) >= min) || GRADES[GRADES.length - 1];
-    // Raw total needed for a grade band, allowing for .5-up rounding.
-    const rawNeededFor = (min) => Math.max(0, min - 0.5);
-    // Credit hours from the course header, e.g. "(2+1)" = theory 2 + lab 1.
-    // No such element means a non-lab course, default 3 credit hours.
+    const gradeFor = (pct) =>
+      GRADES.find(([, min]) => Math.round(pct) >= min) || GRADES[GRADES.length - 1];
+    const rawNeededFor = (min) => Math.max(0, min - 0.5); // .5 rounds up
+    const fmt = (n) => (Math.round(n * 10) / 10).toString();
+
     const creditText = main.querySelector("#DataContent_lbCreditHours")?.textContent || "";
     const creditMatch = creditText.match(/(\d+)\s*\+\s*(\d+)/);
-    const defaultTheoryCredits = creditMatch ? creditMatch[1] : "3";
-    const defaultLabCredits = creditMatch ? creditMatch[2] : "0";
+    const theoryCredits = creditMatch ? +creditMatch[1] : 3;
+    const labCredits = creditMatch ? +creditMatch[2] : (hasLab ? 1 : 0);
+
+    const options = (selected) => Array.from({ length: 51 }, (_, i) =>
+      `<option value="${i}"${i === selected ? " selected" : ""}>${i} / 50</option>`).join("");
+    // Prefill expected finals from the secured rate of completed parts.
+    const rate = (done, weight) => weight > 0 ? Math.min(1, done / weight) : 0.6;
+    const theoryDoneW = (comp.quiz !== null ? 15 : 0) +
+      (comp.assignment !== null ? 10 : 0) + (comp.mid !== null ? 25 : 0);
+    const theoryDone = (comp.quiz || 0) + (comp.assignment || 0) + (comp.mid || 0);
+    const labDoneW = (comp.labAssignment !== null ? 25 : 0) +
+      (comp.labMid !== null ? 25 : 0) + (comp.labOther !== null ? 50 : 0);
+    const labDone = (comp.labAssignment || 0) + (comp.labMid || 0) + (comp.labOther || 0);
+    const expTheory = Math.round(rate(theoryDone, theoryDoneW) * 50);
+    const expLab = Math.round(rate(labDone, labDoneW) * 50);
+
     const panel = document.createElement("section");
     panel.className = "cp-marks-forecast";
-    panel.innerHTML = `<h3>GPA forecast &amp; targets</h3>
-      <p class="cp-mf-note">Theory and lab combine into one result, weighted by credit hours:
-      Forecast = ((Theory × Theory credits) + (Lab × Lab credits)) ÷ (Theory credits + Lab credits).
-      Final weight is 50. Forecast assumes your final percentage matches your internal percentage.</p>
-      <div class="cp-mf-credits">
-        <label>Theory credits <input type="number" min="0" max="6" step="1" value="${defaultTheoryCredits}" data-cp-theory-credits></label>
-        <label>Lab credits <input type="number" min="0" max="6" step="1" value="${defaultLabCredits}" data-cp-lab-credits></label>
-        <label>Expected final paper marks / 50 <input type="number" min="0" max="50" step="0.5" data-cp-expected-final></label>
-      </div>
-      <p class="cp-mf-note">COMSATS grades: A 85+ (4.00) · A- 80-84 (3.66) · B+ 75-79 (3.33) · B 71-74 (3.00) · B- 68-70 (2.66) · C+ 64-67 (2.33) · C 61-63 (2.00) · C- 58-60 (1.66) · D+ 54-57 (1.30) · D 50-53 (1.00, minimum pass) · F below 50 (0.00). Percentage rounds to the nearest whole number, .5 up — so 49.5 total rounds to 50 and passes with D.</p>
+    panel.innerHTML = `
+      <div class="cp-mf-head"><h3>Grade forecast</h3><span>D = 50 · pass</span></div>
       <div class="cp-mf-body"></div>`;
     const body = panel.querySelector(".cp-mf-body");
+
+    const chip = (label, value, weight) => value === null
+      ? `<span class="cp-mf-chip cp-mf-pending">${label} · pending</span>`
+      : `<span class="cp-mf-chip">${label} <b>${fmt(value)}/${weight}</b></span>`;
+
     const render = () => {
-      const hasTheory = theoryInternal !== null || theoryFinal !== null;
-      const hasLab = labInternal !== null || labFinal !== null;
-      const tc = hasTheory ?
-        Math.max(0, parseFloat(panel.querySelector("[data-cp-theory-credits]").value) || 0) : 0;
-      const lc = hasLab ?
-        Math.max(0, parseFloat(panel.querySelector("[data-cp-lab-credits]").value) || 0) : 0;
-      const total = tc + lc;
-      if (!total) { body.innerHTML = "<p>Set credit hours to see the forecast.</p>"; return; }
-      const theorySecured = (theoryInternal || 0) + (theoryFinal || 0);
-      const labSecured = (labInternal || 0) + (labFinal || 0);
-      const internal = (theorySecured * tc + labSecured * lc) / total;
-      const internalOnly = ((theoryInternal || 0) * tc + (labInternal || 0) * lc) / total;
-      const pct = (internalOnly / 50) * 100;
-      // Marks still to come: a side whose final is already listed has none.
-      const remaining = ((theoryFinal === null && hasTheory ? 50 : 0) * tc +
-        (labFinal === null && hasLab ? 50 : 0) * lc) / total;
-      // The student thinks in final-paper marks out of 50; convert that
-      // percentage to the credit-weighted remaining marks.
-      const expectedInput = panel.querySelector("[data-cp-expected-final]");
-      if (expectedInput.value === "")
-        expectedInput.value = ((pct / 100) * 50).toFixed(1);
-      const expectedPaper = Math.min(50, Math.max(0,
-        parseFloat(expectedInput.value) || 0));
-      const expectedFinal = (expectedPaper / 50) * remaining;
-      const forecast = internal + expectedFinal;
-      const [g, , , gp] = gradeFor(forecast);
-      // Pass helper: D is the minimum passing grade (50-53, 1.00). With
-      // .5-up rounding, a raw total of 49.5 already rounds to 50 = D.
-      const passNeed = rawNeededFor(50) - internal;
-      const passState = passNeed <= 0
-        ? `Pass already secured: internal ${internal.toFixed(2)} rounds to ${Math.round(internal)}% even with 0 in finals, so at least D (1.00) is locked.`
-        : passNeed > remaining
-          ? `Pass not possible: you need ${passNeed.toFixed(1)} more marks but only ${remaining.toFixed(1)} remain.`
-          : `To pass this subject (D, 50%): need ${passNeed.toFixed(1)} / ${remaining.toFixed(1)} in the remaining finals (${Math.ceil(passNeed)} if marks are whole numbers).`;
-      const passCls = passNeed <= 0 ? "cp-ok" : passNeed > 50 ? "cp-no" : "";
-      // Next grade above the expected total, if any.
-      const nextGrade = [...GRADES].reverse().find(([, min]) => rawNeededFor(min) > forecast);
-      const nextState = nextGrade
-        ? `Next grade ${nextGrade[0]} (${nextGrade[1]}-${nextGrade[2]}, ${nextGrade[3].toFixed(2)}): need ${(rawNeededFor(nextGrade[1]) - internal).toFixed(1)} / ${remaining.toFixed(1)} in the remaining finals${rawNeededFor(nextGrade[1]) - internal > remaining ? " (not possible)" : ""}.`
-        : "Expected total is already in the top grade band (A).";
-      const rows = GRADES.slice(0, -1).map(([name, min, max, points]) => {
-        const need = rawNeededFor(min) - internal;
-        const state = need <= 0 ? "Already secured" :
-          need > remaining ? "Not possible" :
-          `Need ${need.toFixed(1)} / ${remaining.toFixed(1)} in remaining finals`;
-        const cls = need <= 0 ? "cp-ok" : need > remaining ? "cp-no" : "";
-        const label = name === "A" ? "A (85+, 4.00)" :
-          `${name} (${min}-${max}, ${points.toFixed(2)})${name === "D" ? " · minimum pass" : ""}`;
-        return `<tr><td>${label}</td><td class="${cls}">${state}</td></tr>`;
-      }).join("");
+      const tc = hasTheory ? theoryCredits : 0;
+      const lc = hasLab ? labCredits : 0;
+      const totalCredits = tc + lc || 1;
+      const tShare = tc / totalCredits, lShare = lc / totalCredits;
+
+      // Secured overall percentage from uploaded components only.
+      const secured = tShare * (theoryDone + (comp.theoryFinal || 0)) +
+        lShare * (labDone + (comp.labFinal || 0));
+      // Non-final parts not uploaded yet (rare now): assume the same rate
+      // as completed parts in the forecast, and say so in one short line.
+      const theoryPendingW = 50 - theoryDoneW;
+      const labPendingW = hasLab ? 50 - labDoneW : 0;
+      const pendingAssumed = tShare * theoryPendingW * rate(theoryDone, theoryDoneW) +
+        lShare * labPendingW * rate(labDone, labDoneW);
+
+      const theoryInput = panel.querySelector("[data-cp-exp-theory]");
+      const labInput = panel.querySelector("[data-cp-exp-lab]");
+      const expT = comp.theoryFinal !== null ? comp.theoryFinal
+        : theoryInput ? +theoryInput.value : expTheory;
+      const expL = comp.labFinal !== null ? comp.labFinal
+        : labInput ? +labInput.value : expLab;
+      const forecast = secured + pendingAssumed +
+        (comp.theoryFinal === null ? tShare * expT : 0) +
+        (hasLab && comp.labFinal === null ? lShare * expL : 0);
+      const [g, , gp] = gradeFor(forecast);
+
+      // Needed-marks solver for a target grade, split by final component.
+      // Each final mark /50 adds share*1 overall points.
+      const needFor = (min) => {
+        const gap = rawNeededFor(min) - secured - pendingAssumed;
+        const tRemain = comp.theoryFinal === null && hasTheory;
+        const lRemain = hasLab && comp.labFinal === null;
+        if (gap <= 0) return { cls: "cp-ok", text: "Already secured" };
+        const maxGain = (tRemain ? tShare * 50 : 0) + (lRemain ? lShare * 50 : 0);
+        if (gap > maxGain) return { cls: "cp-no", text: "Not possible" };
+        if (tRemain && lRemain) {
+          const theoryIfLab = Math.ceil((gap - lShare * expL) / tShare);
+          const labIfTheory = Math.ceil((gap - tShare * expT) / lShare);
+          const parts = [];
+          parts.push(theoryIfLab <= 0
+            ? `with lab ${expL}/50, theory final not needed`
+            : `lab ${expL}/50 → theory final ${theoryIfLab}/50`);
+          parts.push(labIfTheory <= 0
+            ? `with theory ${expT}/50, lab final not needed`
+            : `theory ${expT}/50 → lab final ${labIfTheory}/50`);
+          return { cls: "", text: parts.join(" · ") };
+        }
+        if (tRemain) return { cls: "", text: `Theory final ${Math.ceil(gap / tShare)}/50` };
+        if (lRemain) return { cls: "", text: `Lab final ${Math.ceil(gap / lShare)}/50` };
+        return { cls: "cp-no", text: "Not possible" };
+      };
+      const pass = needFor(50);
+      const targetSel = panel.querySelector("[data-cp-target]");
+      const targetName = targetSel ? targetSel.value : "B";
+      const target = GRADES.find(([name]) => name === targetName) || GRADES[3];
+      const targetNeed = needFor(target[1]);
+
+      const finalCard = (kind, label, uploaded, expected) => uploaded !== null
+        ? `<div class="cp-mf-card"><span>${label}</span><b>${fmt(uploaded)} / 50</b><small>uploaded</small></div>`
+        : `<div class="cp-mf-card"><span>${label}</span>
+             <select data-cp-exp-${kind} aria-label="Expected ${label} marks">${options(expected)}</select>
+             <small>expected</small></div>`;
+
       body.innerHTML = `
-        <p class="cp-mf-internal">Combined secured marks <b>${internal.toFixed(2)} / ${(100 - remaining).toFixed(1)}</b> (${internal.toFixed(1)}% of the full 100 secured so far)
-        ${hasTheory ? `· Theory ${(theoryInternal || 0).toFixed(2)}/50 internal${theoryFinal !== null ? ` + ${theoryFinal.toFixed(2)}/50 final` : ""}` : ""}
-        ${hasLab ? `· Lab ${(labInternal || 0).toFixed(2)}/50 internal${labFinal !== null ? ` + ${labFinal.toFixed(2)}/50 final lab` : ""}` : ""}
-        · Remaining: ${remaining.toFixed(1)} marks</p>
-        <p class="cp-mf-pass ${passCls}">${passState}</p>
-        <p class="cp-mf-forecast">Expected total with ${expectedPaper.toFixed(1)} / 50 in the final paper: <b>${forecast.toFixed(1)} / 100 · ${g} (${gp.toFixed(2)})</b></p>
-        <p class="cp-mf-note">${nextState}</p>
-        <table class="cp-mf-targets">${rows}</table>`;
+        <div class="cp-mf-secured"><b>${fmt(secured)}%</b><span>secured so far</span></div>
+        <div class="cp-mf-chips">
+          ${hasTheory ? chip("Quiz", comp.quiz, 15) + chip("Assignment", comp.assignment, 10) + chip("Mid", comp.mid, 25) : ""}
+          ${hasLab ? chip("Lab assign.", comp.labAssignment, 25) + chip("Lab mid", comp.labMid, 25) +
+            (comp.labOther !== null ? chip("Lab internal", comp.labOther, 50) : "") : ""}
+        </div>
+        <div class="cp-mf-finals">
+          ${hasTheory ? finalCard("theory", "Final theory", comp.theoryFinal, expT) : ""}
+          ${hasLab ? finalCard("lab", "Final lab", comp.labFinal, expL) : ""}
+        </div>
+        <p class="cp-mf-forecast">Expected total <b>${fmt(forecast)}% · ${g} (${gp.toFixed(2)})</b></p>
+        <p class="cp-mf-pass ${pass.cls}">Pass (D): ${pass.text}</p>
+        <div class="cp-mf-target">
+          <label>Target grade
+            <select data-cp-target>${GRADES.slice(0, -1).map(([name]) =>
+              `<option${name === targetName ? " selected" : ""}>${name}</option>`).join("")}</select>
+          </label>
+          <span class="${targetNeed.cls}">${targetNeed.text}</span>
+        </div>
+        ${(theoryPendingW > 0 || labPendingW > 0) && (comp.theoryFinal === null || comp.labFinal === null)
+          ? `<p class="cp-mf-note">Pending internal parts estimated at your current rate.</p>` : ""}`;
     };
-    panel.addEventListener("input", render);
+    panel.addEventListener("change", render);
     render();
     const anchor = main.querySelector("#DataContent_gvQuiz")?.closest("div");
     (anchor?.parentElement || main).prepend(panel);
