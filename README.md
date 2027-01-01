@@ -19,6 +19,7 @@ Keep the extracted folder; Chrome loads the extension files from it. No build st
 
 ## What's new
 
+- Attendance planner (contributed by Qasim Shabir): on the attendance page, a per-course panel shows current percentage against the 75% target, how many classes in a row are needed to reach 75% when below it, and how many classes can be missed while staying at or above 75%. Calculated locally from the visible table; nothing is saved or submitted.
 - New marks & uploads tracker (contributed by Qasim Shabir): on marks/result and course-contents pages, the first visit quietly saves a local baseline. On later visits, new or changed marks and newly uploaded course files are highlighted with NEW/CHANGED badges and summarized in a panel, and the highlights stay until you click **Mark all seen** (a **Reset tracker** button starts a fresh baseline). Only hashed item identities and fingerprints are stored locally, scoped per student; actual mark values and file names are never saved and nothing is sent anywhere.
 - Appearance studio accordion (Quick start, Look & feel, Identity, Components, Colors, Danger zone); live preview removed; ready-made color palettes.
 - Course contents multi-select and bulk ZIP download (files by Title; archive by selected course).

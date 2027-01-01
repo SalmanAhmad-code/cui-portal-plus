@@ -1289,6 +1289,35 @@
   html[data-cui-plus] .cp-mf-credits input { width: 56px !important; margin-left: 6px !important; padding: 5px 8px !important; border: 1px solid var(--cp-border) !important; border-radius: 8px !important; background: var(--cp-bg) !important; color: var(--cp-text) !important; }
 }
 
+/* Attendance planner: 75% target, classes needed / can miss. */
+@media screen {
+  html[data-cui-plus] .cp-attendance-planner {
+    background: var(--cp-surface) !important; color: var(--cp-text) !important;
+    border: 1px solid var(--cp-border) !important; border-radius: var(--cp-radius, 14px) !important;
+    padding: 20px !important; margin: 0 0 18px !important; text-align: left;
+    overflow-x: auto;
+  }
+  html[data-cui-plus] .cp-attendance-planner h3 { margin: 0 0 6px !important; font-size: 17px !important; }
+  html[data-cui-plus] .cp-ap-note { color: var(--cp-muted) !important; font-size: 12px !important; margin: 0 0 14px !important; }
+  html[data-cui-plus] .cp-ap-table { width: 100% !important; border-collapse: collapse !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-ap-table th {
+    text-align: left !important; padding: 7px 8px !important;
+    color: var(--cp-muted) !important; font-size: 12px !important;
+  }
+  html[data-cui-plus] .cp-ap-table td { padding: 8px !important; border-top: 1px solid var(--cp-border) !important; vertical-align: top; }
+  html[data-cui-plus] .cp-ap-course { font-weight: 600 !important; }
+  html[data-cui-plus] .cp-ap-badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font: 600 10.5px/1.5 var(--cp-font); white-space: nowrap;
+  }
+  html[data-cui-plus] .cp-ap-ok { background: color-mix(in srgb, #22c55e 16%, transparent); color: #15803d; }
+  html[data-cui-plus="dark"] .cp-ap-ok { color: #4ade80; }
+  html[data-cui-plus] .cp-ap-low { background: color-mix(in srgb, #dc2626 16%, transparent); color: #b91c1c; }
+  html[data-cui-plus="dark"] .cp-ap-low { color: #fca5a5; }
+  html[data-cui-plus] .cp-ap-table .cp-ok { color: #12805c !important; font-weight: 600 !important; }
+  html[data-cui-plus="dark"] .cp-ap-table .cp-ok { color: #4ade80 !important; }
+  html[data-cui-plus] .cp-ap-table .cp-no { color: #d92d20 !important; font-weight: 600 !important; }
+  html[data-cui-plus="dark"] .cp-ap-table .cp-no { color: #fca5a5 !important; }
 /* New marks & uploads tracker: local change highlights. */
 @media screen {
   html[data-cui-plus] .cp-updates-tracker {

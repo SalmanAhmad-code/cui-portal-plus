@@ -1257,6 +1257,141 @@
     undo.push(() => panel.remove());
   }
 
+  function attendancePlanner(main) {
+    if (main.querySelector(".cp-attendance-planner")) return;
+    const onAttendancePage = /attendance/i.test(location.pathname);
+    const number = (value) => {
+      const match = String(value || "").replace(/,/g, "").match(/-?\d+(?:\.\d+)?/);
+      const parsed = match ? parseFloat(match[0]) : NaN;
+      return Number.isFinite(parsed) ? parsed : null;
+    };
+    let table = null, header = null, labels = [];
+    for (const candidate of main.querySelectorAll("table")) {
+      if (candidate.closest(".cp-original-ecard,.cp-profile-card,.cp-customizer-host")) continue;
+      if (candidate.parentElement?.closest("table")) continue;
+      const row = [...candidate.rows].find((entry) => {
+        const cells = [...entry.cells].map(text);
+        const joined = cells.join(" ");
+        const looksAttendance =
+          /attendance|present|absent|total\s*classes/i.test(joined);
+        const looksCourseSummary =
+          onAttendancePage &&
+          /course|subject/i.test(joined) &&
+          /present|absent|total|percent|%/i.test(joined);
+        return entry.cells.length >= 2 && (looksAttendance || looksCourseSummary);
+      });
+      if (!row) continue;
+      table = candidate;
+      header = row;
+      labels = [...row.cells].map(text);
+      break;
+    }
+    if (!table || !header) return;
+    const column = (pattern) => labels.findIndex((label) => pattern.test(label));
+    const courseAt = column(/course|subject|title/i);
+    const presentAt = column(/present|attended/i);
+    const absentAt = column(/absent|missed/i);
+    const totalAt = column(/total\s*(classes|lectures)?|conducted|held/i);
+    const percentAt = column(/percent|%|attendance\s*(%|percentage)?$/i);
+    const TARGET = 75;
+    const entries = [];
+    for (const row of [...table.rows]) {
+      if (row === header || row.cells.length < 2) continue;
+      const cellText = (index) =>
+        index >= 0 && row.cells[index] ? text(row.cells[index]) : "";
+      let course = cellText(courseAt);
+      if (!course || number(course) !== null) {
+        const named = [...row.cells].map(text).find(
+          (value) => value && number(value) === null && !/%/.test(value),
+        );
+        course = named || course;
+      }
+      if (!course || /^total\b/i.test(course)) continue;
+      let present = number(cellText(presentAt));
+      let absent = number(cellText(absentAt));
+      let total = number(cellText(totalAt));
+      let percent = number(cellText(percentAt));
+      if (percent !== null && percent > 100) percent = null;
+      if (total === null && present !== null && absent !== null)
+        total = present + absent;
+      if (present === null && total !== null && absent !== null)
+        present = total - absent;
+      if (absent === null && total !== null && present !== null)
+        absent = total - present;
+      const hasCounts =
+        present !== null && total !== null && total > 0 && present >= 0 && present <= total;
+      if (hasCounts) percent = (present / total) * 100;
+      if (percent === null || percent < 0 || percent > 100) continue;
+      let advice;
+      if (!hasCounts) {
+        advice =
+          percent >= TARGET
+            ? "At or above target (class counts not shown)"
+            : "Below target (class counts not shown)";
+      } else if (percent >= TARGET) {
+        const canMiss = Math.max(0, Math.floor(present / (TARGET / 100) - total));
+        advice =
+          canMiss > 0
+            ? `Can miss ${canMiss} more class${canMiss === 1 ? "" : "es"} and stay at or above ${TARGET}%`
+            : `At target — attend the next class to stay at or above ${TARGET}%`;
+      } else {
+        const needed = Math.max(
+          1,
+          Math.ceil((TARGET / 100 * total - present) / (1 - TARGET / 100)),
+        );
+        advice = `Attend next ${needed} class${needed === 1 ? "" : "es"} in a row to reach ${TARGET}%`;
+      }
+      entries.push({ course, percent, present, total, hasCounts, advice });
+    }
+    if (!entries.length) return;
+    mark(table, "cp-attendance-source");
+    const panel = el("section", "cp-attendance-planner");
+    panel.setAttribute("aria-label", "Attendance planner");
+    panel.append(el("h3", null, "Attendance planner"));
+    panel.append(
+      el(
+        "p",
+        "cp-ap-note",
+        `Target ${TARGET}%. Calculated locally from the table below; nothing is saved or submitted.`,
+      ),
+    );
+    const summary = el("table", "cp-ap-table");
+    const head = el("tr");
+    for (const label of ["Course", "Attendance", "Classes", "Plan"])
+      head.append(el("th", null, label));
+    summary.append(head);
+    for (const entry of entries) {
+      const row = el("tr");
+      const status = el(
+        "span",
+        `cp-ap-badge ${entry.percent >= TARGET ? "cp-ap-ok" : "cp-ap-low"}`,
+        entry.percent >= TARGET ? "On track" : "Below 75%",
+      );
+      const attendance = el("td");
+      attendance.append(
+        el("strong", null, `${entry.percent.toFixed(1)}%`),
+        document.createTextNode(" "),
+        status,
+      );
+      row.append(
+        el("td", "cp-ap-course", entry.course),
+        attendance,
+        el(
+          "td",
+          null,
+          entry.hasCounts ? `${entry.present} / ${entry.total} present` : "—",
+        ),
+        el("td", entry.percent >= TARGET ? "cp-ok" : "cp-no", entry.advice),
+      );
+      summary.append(row);
+    }
+    panel.append(summary);
+    const anchor = table.parentElement?.classList.contains("cp-table-scroll")
+      ? table.parentElement
+      : table;
+    own(panel, anchor.parentNode, anchor);
+  }
+
   // New marks & uploads tracker (contributed by Qasim Shabir).
   // Compares the marks / course files visible on this page with a local
   // snapshot from the last visit and highlights what is new or changed.
@@ -1827,6 +1962,7 @@
       assignments,
       celebration,
       marksForecast,
+      attendancePlanner,
       updatesTracker,
       files,
       courseContents,
