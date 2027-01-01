@@ -1488,6 +1488,10 @@
   async function updatesTracker(main) {
     if (main.querySelector(".cp-updates-tracker")) return;
     const path = location.pathname.toLowerCase();
+    // No tracker on the result card page.
+    if (/resultcard/.test(path) ||
+        [...main.querySelectorAll("td, th")].some((cell) =>
+          /^Result Semester:/i.test(text(cell)))) return;
     const onContentsPage =
       /courseportalcontentssummary\.aspx$/.test(path) ||
       /content|download|material/.test(path);
