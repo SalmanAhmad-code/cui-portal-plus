@@ -1,4 +1,4 @@
-# CUI Portal+ · v0.5.8.6
+# CUI Portal+ · v0.5.8.7
 
 A complete visual makeover for the COMSATS Abbottabad student portal at https://sis.cuiatd.edu.pk/ . This version follows the public ComsatsHub design direction: soft lavender surfaces, royal blue actions, Space Grotesk headings, IBM Plex Sans body text, clean white cards, and generous spacing.
 
