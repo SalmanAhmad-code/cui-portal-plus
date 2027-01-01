@@ -1,4 +1,4 @@
-# CUI Portal+ · v0.5.8.5
+# CUI Portal+ · v0.5.8.6
 
 A complete visual makeover for the COMSATS Abbottabad student portal at https://sis.cuiatd.edu.pk/ . This version follows the public ComsatsHub design direction: soft lavender surfaces, royal blue actions, Space Grotesk headings, IBM Plex Sans body text, clean white cards, and generous spacing.
 
@@ -19,6 +19,7 @@ Keep the extracted folder; Chrome loads the extension files from it. No build st
 
 ## What's new
 
+- Attendance planner (contributed by Qasim Shabir): on the attendance page, a per-course panel shows current percentage against the 75% target, how many classes in a row are needed to reach 75% when below it, and how many classes can be missed while staying at or above 75%. Calculated locally from the visible table; nothing is saved or submitted.
 - Appearance studio accordion (Quick start, Look & feel, Identity, Components, Colors, Danger zone); live preview removed; ready-made color palettes.
 - Course contents multi-select and bulk ZIP download (files by Title; archive by selected course).
 - Cleaner login (marketing copy removed).
