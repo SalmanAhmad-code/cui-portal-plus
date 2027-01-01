@@ -20,6 +20,7 @@ Keep the extracted folder; Chrome loads the extension files from it. No build st
 ## What's new
 
 - CGPA predictor on result/transcript pages (by Qasim Shabir): calculates current CGPA from completed semesters' GPA and credit hours when shown, then predicts the updated CGPA from your expected current-semester GPA, with change, credit-hour totals and an optional target-CGPA check. Manual entry fallback; nothing is saved or sent.
+- Exact COMSATS grading criteria in the course marks forecast (by Qasim Shabir): full A to F bands with grade points (including C- 58-60/1.66 and D+ 54-57/1.30), D 50-53/1.00 as the minimum pass, .5-up percentage rounding (49.5 total rounds to 50 and passes), a per-subject pass helper showing internal marks secured, remaining finals marks and exactly how many finals marks are needed to pass, an editable expected-finals input that fills the expected grade/grade points, and finals marks needed for every grade band.
 - Appearance studio accordion (Quick start, Look & feel, Identity, Components, Colors, Danger zone); live preview removed; ready-made color palettes.
 - Course contents multi-select and bulk ZIP download (files by Title; archive by selected course).
 - Cleaner login (marketing copy removed).

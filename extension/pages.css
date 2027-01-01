@@ -1278,6 +1278,9 @@
   html[data-cui-plus] .cp-mf-internal { margin: 0 0 4px !important; font-size: 14px !important; }
   html[data-cui-plus] .cp-mf-parts { color: var(--cp-muted) !important; font-size: 12px !important; margin: 0 0 10px !important; }
   html[data-cui-plus] .cp-mf-forecast { margin: 0 0 12px !important; font-size: 13px !important; }
+  html[data-cui-plus] .cp-mf-pass { margin: 8px 0 !important; font-size: 13px !important; font-weight: 600 !important; }
+  html[data-cui-plus] .cp-mf-pass.cp-ok { color: #12805c !important; }
+  html[data-cui-plus] .cp-mf-pass.cp-no { color: #d92d20 !important; }
   html[data-cui-plus] .cp-mf-targets { width: 100% !important; border-collapse: collapse !important; font-size: 13px !important; }
   html[data-cui-plus] .cp-mf-targets td { padding: 7px 8px !important; border-top: 1px solid var(--cp-border) !important; }
   html[data-cui-plus] .cp-mf-targets .cp-ok { color: #12805c !important; font-weight: 600 !important; }
