@@ -279,12 +279,15 @@ const closeButton=$('close');if(closeButton)closeButton.addEventListener('click'
 })().catch(()=>{const status=document.getElementById('status');if(status)status.textContent='Could not load customization. Reload this page to try again.';});
 
 
-// Feedback / community QR popup
+
+// Feedback dropdown in the settings navbar
 {
-  const dialog = document.getElementById("community-qr-dialog");
-  document.getElementById("show-community-qr")?.addEventListener("click", () => dialog?.showModal());
-  document.getElementById("close-community-qr")?.addEventListener("click", () => dialog?.close());
-  dialog?.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
+  const toggle = document.getElementById("feedback-toggle");
+  const panel = document.getElementById("feedback-panel");
+  toggle?.addEventListener("click", () => {
+    const open = panel.classList.toggle("open");
+    if (open) panel.hidden = false;
+    else setTimeout(() => { if (!panel.classList.contains("open")) panel.hidden = true; }, 450);
+    toggle.setAttribute("aria-expanded", String(open));
   });
 }

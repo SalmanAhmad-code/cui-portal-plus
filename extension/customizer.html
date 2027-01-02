@@ -9,8 +9,22 @@
 <body>
   <header>
     <div class="brand"><span class="brand-icon">C+</span><b>CUI Portal+</b><span>Appearance studio</span></div>
-    <button type="button" id="close">Back to portal ↗</button>
+    <div class="header-actions">
+      <button type="button" id="feedback-toggle" class="feedback-toggle" aria-expanded="false" aria-controls="feedback-panel">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 14.4c-.3-.2-1.8-.9-2-1-.3-.1-.5-.2-.7.1-.2.3-.8 1-.9 1.2-.2.2-.3.2-.6.1-.3-.2-1.3-.5-2.4-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.5c.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5l-1-2.3c-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.1 3.2 5.1 4.5.7.3 1.3.5 1.7.6.7.2 1.4.2 1.9.1.6-.1 1.8-.7 2-1.4.3-.7.3-1.3.2-1.4-.1-.2-.3-.2-.6-.4M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2"/></svg>
+        Feedback
+      </button>
+      <button type="button" id="close">Back to portal ↗</button>
+    </div>
   </header>
+  <div id="feedback-panel" class="feedback-panel" hidden>
+    <div class="feedback-panel-inner">
+      <b>Report a problem or give feedback</b>
+      <span>Join the ComsatsHub.Me WhatsApp community and tell us what is broken or what you want next.</span>
+      <img src="assets/community-qr.svg" alt="QR code to join the ComsatsHub.Me WhatsApp community">
+      <a class="feedback-join" href="https://chat.whatsapp.com/KrwEugfGMTfJuBTRPZHy0T" target="_blank" rel="noopener noreferrer">Join Community</a>
+    </div>
+  </div>
 
   <main>
     <div class="intro">
@@ -21,27 +35,6 @@
     </div>
 
 
-    <section class="feedback-card" aria-label="Report a problem or give feedback">
-      <div class="feedback-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>
-      <div class="feedback-text">
-        <b>Report a problem or give feedback</b>
-        <span>Join the ComsatsHub.Me WhatsApp community and tell us what is broken or what you want next.</span>
-      </div>
-      <div class="feedback-actions">
-        <a class="feedback-join" href="https://chat.whatsapp.com/KrwEugfGMTfJuBTRPZHy0T" target="_blank" rel="noopener noreferrer">Join community</a>
-        <button type="button" class="feedback-qr-btn" id="show-community-qr">Show QR code</button>
-      </div>
-    </section>
-
-    <dialog id="community-qr-dialog" class="qr-dialog" aria-label="WhatsApp community QR code">
-      <b>ComsatsHub.Me</b><br><span>WhatsApp community</span>
-      <img src="assets/community-qr.svg" alt="QR code to join the ComsatsHub.Me WhatsApp community">
-      <p>Scan with your WhatsApp camera to join, or open the invite link below.</p>
-      <div class="qr-dialog-actions">
-        <a class="feedback-join" href="https://chat.whatsapp.com/KrwEugfGMTfJuBTRPZHy0T" target="_blank" rel="noopener noreferrer">Open invite link</a>
-        <button type="button" id="close-community-qr">Close</button>
-      </div>
-    </dialog>
 
     <div class="workspace">
       <form id="editor">
