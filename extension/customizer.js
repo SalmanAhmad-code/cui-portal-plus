@@ -293,6 +293,7 @@ const closeButton=$('close');if(closeButton)closeButton.addEventListener('click'
   document.addEventListener("click", (event) => {
     if (panel.classList.contains("open") && !panel.contains(event.target) && !toggle.contains(event.target)) toggle.click();
   });
+  document.getElementById("feedback-close")?.addEventListener("click", () => { if (panel.classList.contains("open")) toggle.click(); });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && panel.classList.contains("open")) toggle.click();
   });
