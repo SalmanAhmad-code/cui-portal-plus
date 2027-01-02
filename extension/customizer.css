@@ -101,3 +101,18 @@ footer{padding:24px;text-align:center;font-size:11px;color:var(--muted);border-t
  .accordion>summary,.accordion>section{padding-left:16px;padding-right:16px}
  header button{font-size:11px}
 }
+
+.feedback-card{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 20px;padding:16px 18px;border:1px solid var(--border,#e2e8f0);border-radius:16px;background:var(--surface,#fff)}
+.feedback-icon{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:12px;background:#25d366;color:#fff}
+.feedback-icon svg{width:22px;height:22px}
+.feedback-text{display:flex;flex-direction:column;gap:2px;flex:1;min-width:220px}
+.feedback-text span{opacity:.75;font-size:13px}
+.feedback-actions{display:flex;gap:10px;flex-wrap:wrap}
+.feedback-join{display:inline-block;padding:9px 16px;border-radius:10px;background:#25d366;color:#fff;font-weight:600;text-decoration:none;font-size:14px}
+.feedback-join:hover{background:#1eb85a}
+.feedback-qr-btn,.qr-dialog-actions button{padding:9px 16px;border-radius:10px;border:1px solid var(--border,#cbd5e1);background:transparent;color:inherit;cursor:pointer;font-size:14px}
+.qr-dialog{border:0;border-radius:20px;padding:20px;max-width:min(92vw,380px);text-align:center;background:var(--surface,#fff);color:inherit}
+.qr-dialog::backdrop{background:rgba(0,0,0,.55)}
+.qr-dialog img{width:100%;height:auto;border-radius:14px}
+.qr-dialog p{font-size:13px;opacity:.75}
+.qr-dialog-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}

@@ -277,3 +277,14 @@ const closeButton=$('close');if(closeButton)closeButton.addEventListener('click'
  setStatus('Ready · all changes save automatically');
  addEventListener('pagehide',()=>{if(profileURL)URL.revokeObjectURL(profileURL);});
 })().catch(()=>{const status=document.getElementById('status');if(status)status.textContent='Could not load customization. Reload this page to try again.';});
+
+
+// Feedback / community QR popup
+{
+  const dialog = document.getElementById("community-qr-dialog");
+  document.getElementById("show-community-qr")?.addEventListener("click", () => dialog?.showModal());
+  document.getElementById("close-community-qr")?.addEventListener("click", () => dialog?.close());
+  dialog?.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+}
