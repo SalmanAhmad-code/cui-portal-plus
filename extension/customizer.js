@@ -287,7 +287,13 @@ const closeButton=$('close');if(closeButton)closeButton.addEventListener('click'
   toggle?.addEventListener("click", () => {
     const open = panel.classList.toggle("open");
     if (open) panel.hidden = false;
-    else setTimeout(() => { if (!panel.classList.contains("open")) panel.hidden = true; }, 450);
+    else setTimeout(() => { if (!panel.classList.contains("open")) panel.hidden = true; }, 300);
     toggle.setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", (event) => {
+    if (panel.classList.contains("open") && !panel.contains(event.target) && !toggle.contains(event.target)) toggle.click();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && panel.classList.contains("open")) toggle.click();
   });
 }
