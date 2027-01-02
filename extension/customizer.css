@@ -123,3 +123,9 @@ html[data-theme=dark] .feedback-panel{background-image:url("data:image/svg+xml,%
 .feedback-panel.open{max-height:none;opacity:1;transform:none;pointer-events:auto}
 .feedback-panel-inner{padding:20px 18px}
 .feedback-panel-inner img{width:190px;height:190px}
+
+/* Salman's doodle pattern as dropdown background */
+.feedback-panel{background-image:none;overflow:hidden}
+.feedback-panel::before{content:"";position:absolute;inset:0;background:url("assets/doodle-pattern.svg") center/cover no-repeat;opacity:.10;pointer-events:none}
+html[data-theme=dark] .feedback-panel::before{filter:invert(1);opacity:.14}
+.feedback-panel-inner{position:relative}
