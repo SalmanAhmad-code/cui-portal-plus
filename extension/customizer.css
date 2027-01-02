@@ -129,3 +129,12 @@ html[data-theme=dark] .feedback-panel{}
 .feedback-panel::before{content:"";position:absolute;inset:0;background:url("assets/doodle-pattern.svg") center center/cover no-repeat;opacity:.10;pointer-events:none}
 html[data-theme=dark] .feedback-panel::before{filter:invert(1);opacity:.14}
 .feedback-panel-inner{position:relative}
+
+/* UI/UX Pro Max audit fixes */
+.feedback-panel{box-shadow:0 18px 44px rgba(0,0,0,.28),0 2px 8px rgba(0,0,0,.12)}
+.feedback-panel-inner{gap:12px}
+.feedback-panel-inner>span{opacity:1;color:var(--muted);max-width:280px;text-wrap:balance;background:color-mix(in srgb,var(--surface) 72%,transparent);border-radius:10px;padding:6px 10px}
+.feedback-join{min-height:44px;display:inline-flex;align-items:center;padding:12px 26px}
+.feedback-close{position:absolute;top:10px;right:10px;width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:999px;background:color-mix(in srgb,var(--surface) 75%,transparent);color:var(--muted);cursor:pointer;padding:0}
+.feedback-close:hover{color:var(--text)}
+.feedback-close svg{width:18px;height:18px}
